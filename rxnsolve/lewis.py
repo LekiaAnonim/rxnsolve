@@ -151,6 +151,11 @@ ZERO = (0, 0, 0, 0, 0)
 INF = (10**9, 0, 0, 0, 0)
 
 
+# nodes of the bond-order search: a machine-independent measure of Lewis work
+# (read by mcd.work_done)
+SEARCH_NODES = [0]
+
+
 def solve_lewis(mol: Molecule, charge: int | None = None, unpaired: int | None = None,
                 max_structures: int = 32) -> list[LewisStructure]:
     """Return all optimal Lewis structures (resonance forms) of ``mol``."""
@@ -290,6 +295,7 @@ def solve_lewis(mol: Molecule, charge: int | None = None, unpaired: int | None =
         return c, chosen
 
     def leaf():
+        SEARCH_NODES[0] += n
         res = evaluate_full()
         if res is None:
             return
@@ -308,6 +314,7 @@ def solve_lewis(mol: Molecule, charge: int | None = None, unpaired: int | None =
         return lb
 
     def dfs(k, done_lb):
+        SEARCH_NODES[0] += 1
         if best_cost[0] is not None:
             lb = lower_bound(done_lb, k)
             if lb[:4] > best_cost[0][:4]:

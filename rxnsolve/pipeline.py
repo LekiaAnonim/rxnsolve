@@ -19,7 +19,7 @@ def run_pipeline(chem: str, thermo: str | None = None, known: str | None = None,
                  out_dir: str = "rxnsolve_out", mode: str = "identify", use_names: bool = True,
                  use_thermo: bool = True, exclude_models: set[str] | None = None,
                  use_spin_labels: bool = True, audit_only: bool = False, solve_reactions: bool = True,
-                 threshold: float = 0.9, time_limit: float = 1800.0, verbose: bool = False,
+                 threshold: float = 0.9, time_limit: float | None = None, verbose: bool = False,
                  title: str | None = None, on_ident=None) -> dict:
     """Run identify (or audit + identify) and write SMILES.txt, JSON and the report site.
 

@@ -124,15 +124,81 @@ For the methylphenoxy and cresol species, 2-BTP's key says *meta* while USC
 Mech II's key says *ortho*. The RMG importer's own answers for these
 positional isomers are not consistent between models.
 
+## Whole-network inference (tried and removed)
+
+The rounds use a reaction only when all its other species are resolved, so two
+open species that react with each other never inform each other. A
+whole-network phase was tried after the rounds: loopy belief propagation over
+the reactions between open species. It was removed because it identified no
+species. With its final safeguards, it identified nothing on GRI (names,
+blind), USC and Aramco (names, blind, both without lookup), Narayanaswamy or
+Chernov, and it took 68 s on Narayanaswamy and 174 s on Chernov.
+
+The species that stay open are open because no evidence separates them
+(positional isomers) or because the true structure is never generated (large
+aromatics). Reactions between open species do not change that. The rounds
+already accept a structure at 0.5 when it leads the runner-up by 0.3, so what
+is left open has smaller margins than that.
+
+Each version that identified more species was mostly wrong (all benchmark runs
+together):
+
+| Version | Species it identified | Wrong |
+|---|---|---|
+| Guesses fed back to each species | 27 | 13 |
+| Belief propagation, one factor per reaction, relaxed thresholds, revisions | 8 | 6 |
+| One factor per set of open species, relaxed thresholds, revisions | 8 | 6 |
+| Strict 0.9 threshold, no revisions | 1 | 1 |
+| Decide only when the probabilities settle | 0 | 0 |
+
+* Feeding guesses back let two weak species confirm each other (USC blind: 2 of
+  2 wrong).
+* Separate factors for the 7 reactions shared by the cresol / methylphenoxy
+  pair formed short loops and gave probability 1.00 for the meta isomers. One
+  factor for the pair gives 0.74.
+* At the relaxed thresholds, 0.74 was still enough to identify the pair, and
+  the meta preference comes from another model's answer key. Two large
+  aromatics in Chernov were identified with their true structure absent from
+  the candidate list.
+* Revising species from the rounds changed 2-butene to 1-butene (USC) and
+  i-C4H3 to n-C4H3 (Chernov). Both were wrong, because partners were wrong.
+* The last Chernov decision (A3-, 0.945) came from a pass whose probabilities
+  still changed by 0.2 after 8 sweeps. A check that identifies nothing until
+  the probabilities settle removed it.
+
 ## Large species
 
-Two models with near-complete answer keys and many species above 10 heavy
-atoms, names mode, before the entropy and Cp evidence:
+Names mode, current code:
 
-| Model | Large species | Correct | Wrong | Open |
-|---|---|---|---|---|
-| Chernov | 23 | 1 | 7 | 15 |
-| Narayanaswamy | 29 | 4 | 0 | 25 |
+| Model | Large species | Correct | Wrong | Open | All species: correct / wrong / open | Work | Time |
+|---|---|---|---|---|---|---|---|
+| Chernov | 23 | 1 | 7 | 15 | 73 / 11 / 17 | 502 M | 883 s |
+| Narayanaswamy | 29 | 11 | 1 | 17 | 122 / 16 / 20 | 600 M | 1079 s |
+
+### Reproducibility
+
+Each model was run twice with different Python hash seeds
+(`PYTHONHASHSEED=11` and `977`), four runs in parallel. In both models, the
+two runs gave the same verdict and probability for every species and the same
+work count, to the unit. GRI, USC and Aramco gave the same result in the same
+way.
+
+With the old 15 s wall-clock limit per species, 8 of the 158 Narayanaswamy
+species got a different verdict in two runs: under different machine load, a
+species was scored on a different number of reactions before its time ran
+out. The limits now count work (see the README), so they stop at the same
+point on any machine and under any load.
+
+Against the old runs, which shared the laptop with 4 to 5 other runs, the
+work budget gives each species more search than 15 s did then. The work
+weights were measured with 3 runs in parallel.
+
+* Narayanaswamy, 9 species changed, none for the worse: 6 wrong and 2 open
+  species are now correct (naphthyl radicals, ethynyl- and vinylnaphthalenes,
+  methylbenzyl, tolualdehyde), and phenanthrene (`A3`), wrong before, is open.
+* Chernov, 1 species changed: ethynylphenanthrene (`A3C2H`), open before, is
+  now wrong at 0.998. Its true structure is not among the candidates, and
+  with more reactions scored, a wrong candidate leads clearly.
 
 Large aromatics are the weak spot: there are no complete isomer lists above 9
 heavy atoms, and thermo and reactions separate their isomers poorly. A faster

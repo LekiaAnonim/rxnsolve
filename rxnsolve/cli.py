@@ -38,7 +38,7 @@ def cmd_identify(a, audit=False):
     ident = res["ident"]
     if audit:
         print(f"audit: {res['flagged']} of {len(ident.known)} given structures disagree with the "
-              f"evidence; {len(ident.audit_partial)} only partly checked (time budget)")
+              f"evidence; {len(ident.audit_partial)} only partly checked (work budget)")
     out = os.path.abspath(a.out)
     print(f"{res['counts']} in {res['seconds']:.1f} s\nresults saved in {out}/\n"
           f"  index.html           report (open in a browser)\n"
@@ -144,7 +144,9 @@ def main(argv=None):
         if name == "audit":
             p.add_argument("--audit-only", action="store_true",
                            help="check the given structures only; do not identify the rest")
-        p.add_argument("--time-limit", type=float, default=1800)
+        p.add_argument("--time-limit", type=float, default=None,
+                       help="stop after this many seconds; results then depend on machine speed "
+                            "(default: no time limit, only the work limits)")
         p.add_argument("-q", "--quiet", action="store_true")
     p = sub.add_parser("solve", help="solve one reaction given as SMILES")
     p.add_argument("reaction")

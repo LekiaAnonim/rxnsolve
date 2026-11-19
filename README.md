@@ -206,13 +206,25 @@ python3 -m unittest discover -s tests -v
   `audit` flags suspect entries. For example, `PCI2017/111-Jin` lists `pC3H4`
   (propyne) as `[CH]C=C`.
 * Pure Python: a 250-species / 1,500-reaction mechanism takes about 1–3 minutes.
+* Memory: the bond-deletion cache keeps at most 200,000 states (about 1.6 GB),
+  least recently used first out. Without the cap, Narayanaswamy reached 14 GB
+  in 200 s and 18 GB per run later. A run now stays near 3 GB.
+* Limits count work, not seconds. Work is the number of bond-deletion states
+  built, node visits in canonical labelling and nodes of the Lewis search, each
+  weighted by its measured cost. A run therefore stops at the same point on any
+  machine and under any load, and the same input gives the same result. Each
+  run starts with empty structure caches, so this also holds for a second run
+  in the web app.
+* Identification gives each open species about 15 s of work per round (on the
+  benchmark laptop), and a run stops after about 30 minutes of work. Bond-edit
+  distances are cached, so the next round continues where the last one
+  stopped. A species that was cut off is only decided once at least 10 of its
+  reactions have been scored. `--time-limit` adds a wall-clock stop; results
+  then depend on machine speed.
 * `audit` checks each species on at most 24 witness reactions (elementary and
-  small first) and 40 alternatives, within 20 s. Species that run out of time
-  are listed as partly checked. It takes about 1 minute for a 110-species model.
-* Identification gives each open species 30 s per round. Bond-edit distances
-  are cached, so the next round continues where the last one stopped. A species
-  that was cut off is only decided once at least 10 of its reactions have been
-  scored.
+  small first) and 40 alternatives, within about 20 s of work. Species that
+  run out of work are listed as partly checked. It takes about 1 minute for a
+  110-species model.
 * Input: CHEMKIN gas-phase files. Thermo cards may be double-spaced, carry
   comments after the card number, use the extended `&` layout, or live in a file
   whose name differs from `import.sh`; a mechanism without a SPECIES block takes

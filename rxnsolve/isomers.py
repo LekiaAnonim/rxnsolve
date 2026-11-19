@@ -16,7 +16,6 @@ log-prior that penalises what chemists rarely see in combustion mechanisms
 from __future__ import annotations
 
 import math
-import time
 from collections import Counter
 
 from .elements import ELEMENTS
@@ -45,19 +44,34 @@ class EnumerationLimit(Exception):
     pass
 
 
+# Work limit for one formula: skeleton keys, plus MOL_STEP per molecule built
+# and Lewis-checked (a molecule costs about 1.5 skeleton keys). It replaces an
+# 8 s time limit with the same amount of work, so it stops at the same point on
+# any machine. Across the 629 formulas of GRI, USC, Aramco, Chernov and
+# Narayanaswamy the largest enumeration needs about 16,000 steps (0.9 s).
+MAX_ENUM_STEPS = 120_000
+MOL_STEP = 2
+
+
 def enumerate_isomers(counts: dict[str, int], max_results: int = 4000,
-                      max_heavy: int = 9, time_budget: float = 8.0,
-                      max_rings: int | None = None) -> list[Molecule] | None:
+                      max_heavy: int = 9, max_steps: int = MAX_ENUM_STEPS,
+                      max_rings: int | None = None, stats: dict | None = None) -> list[Molecule] | None:
     """All constitutional isomers with a valid Lewis structure.
 
     Returns None when the formula is too large (limits exceeded), so callers
-    can fall back to reaction-driven candidates.
+    can fall back to reaction-driven candidates. ``stats``, if given, receives
+    the work done ("skeletons", "molecules").
     """
+    work = stats if stats is not None else {}
+    work["skeletons"] = work["molecules"] = 0
+
+    def over():
+        return work["skeletons"] + MOL_STEP * work["molecules"] > max_steps
+
     counts = {k: v for k, v in counts.items() if v}
     n_h = counts.get("H", 0)
     heavy = sorted([el for el, k in counts.items() if el != "H" for _ in range(k)],
                    key=lambda e: (-_max_sigma(e), e))
-    t0 = time.time()
     if not heavy:
         return _hydrogen_only(n_h)
     if len(heavy) > max_heavy:
@@ -101,10 +115,11 @@ def enumerate_isomers(counts: dict[str, int], max_results: int = 4000,
                         continue
                     new_els = els + (el,)
                     new_edges = edges + ((v, len(els)),)
+                    work["skeletons"] += 1
                     k = _skel_key(new_els, new_edges)
                     if k not in nxt:
                         nxt[k] = (new_els, new_edges)
-            if time.time() - t0 > time_budget:
+            if over():
                 return None
         level = nxt
     skeletons = dict(level)
@@ -126,10 +141,11 @@ def enumerate_isomers(counts: dict[str, int], max_results: int = 4000,
                     if (a, b) in es or (b, a) in es or deg[b] >= _max_sigma(els[b]):
                         continue
                     new_edges = edges + ((a, b),)
+                    work["skeletons"] += 1
                     k = _skel_key(els, new_edges)
                     if k not in nxt and k not in skeletons:
                         nxt[k] = (els, new_edges)
-            if time.time() - t0 > time_budget:
+            if over():
                 return None
         skeletons.update(nxt)
         frontier = nxt
@@ -147,6 +163,7 @@ def enumerate_isomers(counts: dict[str, int], max_results: int = 4000,
         if sum(caps) < n_h:
             continue
         for dist in _distribute(n_h, caps):
+            work["molecules"] += 1
             mol = Molecule()
             for el in els:
                 mol.add_atom(el)
@@ -164,7 +181,7 @@ def enumerate_isomers(counts: dict[str, int], max_results: int = 4000,
             out[key] = mol
             if len(out) > max_results:
                 return None
-        if time.time() - t0 > time_budget:
+        if over():
             return None
     return list(out.values())
 

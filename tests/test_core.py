@@ -101,6 +101,46 @@ class TestReactionSolver(unittest.TestCase):
     def test_unbalanced(self):
         self.assertIsNone(sigma_distance([S("C")], [S("CC")]))
 
+    def test_capped_cache_gives_same_distances(self):
+        import rxnsolve.mcd as M
+        cases = [(["CCCC", "[OH]"], ["C[CH]CC", "O"]), (["CCO[O]"], ["C=C", "[O]O"]),
+                 (["c1ccccc1", "[H]"], ["[c]1ccccc1", "[H][H]"]), (["CC(C)CO"], ["C=C(C)C", "O"])]
+
+        def run():
+            return [sigma_distance([S(x) for x in r], [S(x) for x in p])[0] for r, p in cases]
+
+        M.reset_search_state()
+        free = run()
+        old = M.MAX_LEVEL_STATES, M.MAX_SIDE_COMBOS
+        try:
+            M.MAX_LEVEL_STATES, M.MAX_SIDE_COMBOS = 40, 40
+            M.reset_search_state()
+            self.assertEqual(run(), free)
+            biggest = max((M._level_count(d) for d in M._LEVEL_CACHE.values()), default=0)
+            self.assertLessEqual(M._LEVEL_STATES, 40 + biggest)
+        finally:
+            M.MAX_LEVEL_STATES, M.MAX_SIDE_COMBOS = old
+
+    def test_atom_map_after_level_eviction(self):
+        # a cached side state can outlive the deletion levels it came from; its
+        # bonds must be renumbered from its own molecule, not from the molecule
+        # cached now for the same structure (here with a different atom order)
+        import rxnsolve.mcd as M
+
+        def broken(sol):
+            return sorted(tuple(sorted((sol.R.atoms[i].element, sol.R.atoms[j].element)))
+                          for i, j in sol.broken)
+
+        M.reset_search_state()
+        first = solve_reaction([S("OCCC"), S("[OH]")], [S("O[CH]CC"), S("O")])
+        M._LEVEL_CACHE.clear(); M._LEVEL_OWNERS.clear(); M._LEVEL_STATES = 0   # evicted
+        again = solve_reaction([S("CCCO"), S("[OH]")], [S("CC[CH]O"), S("O")])
+        self.assertEqual(first.distance, 2)
+        self.assertIsNotNone(again.atom_map)
+        self.assertEqual(again.notes, [])
+        self.assertEqual((again.distance, again.reaction_class, broken(again)),
+                         (first.distance, first.reaction_class, broken(first)))
+
     def test_generate_completion(self):
         # CH4 + OH -> CH3 + ?  must propose water
         gens = generate_completions([S("C"), S("[OH]")], [S("[CH3]")], max_edits=2)
@@ -113,6 +153,12 @@ class TestIsomers(unittest.TestCase):
         self.assertEqual(len(enumerate_isomers({"C": 7, "H": 16})), 9)
         self.assertEqual(len(enumerate_isomers({"C": 3, "H": 7})), 2)
         self.assertEqual(len(enumerate_isomers({"C": 4, "H": 10, "O": 1})), 7)
+
+    def test_step_limit(self):
+        st = {}
+        self.assertIsNone(enumerate_isomers({"C": 8, "H": 18}, max_steps=100, stats=st))
+        self.assertGreater(st["skeletons"] + 2 * st["molecules"], 100)
+        self.assertEqual(len(enumerate_isomers({"C": 8, "H": 18})), 18)
 
 
 class TestNames(unittest.TestCase):
@@ -165,6 +211,37 @@ class TestIdentifyBlind(unittest.TestCase):
         self.assertEqual(got["S7"], "[CH3]")
         self.assertEqual(got["S9"], "CC")
         os.unlink(path)
+
+
+class TestWorkBudget(unittest.TestCase):
+    def test_same_result_with_warm_caches(self):
+        # budgets count search effort, and every Identifier starts from empty
+        # caches, so a second run in one process (as in the web app) stops at
+        # the same points as the first
+        import rxnsolve.identify as I
+        import rxnsolve.mcd as M
+        comps = {"S1": [("H", 1)], "S2": [("O", 2)], "S3": [("O", 1), ("H", 1)], "S4": [("O", 1)],
+                 "S5": [("H", 1), ("O", 1)], "S6": [("C", 1), ("H", 4)], "S7": [("C", 1), ("H", 3)],
+                 "S8": [("O", 1), ("H", 1)], "S9": [("C", 2), ("H", 6)], "AR": [("AR", 1)]}
+        with tempfile.NamedTemporaryFile("w", suffix=".inp", delete=False) as fh:
+            fh.write(MECH.format(thermo="".join(_card(n, c) for n, c in comps.items())))
+            path = fh.name
+
+        def run():
+            ident = Identifier(parse_chemkin(path), {}, use_names=False, thermo=None).run()
+            return ({n: (st.status, st.chosen.smiles if st.chosen else None, len(st.candidates),
+                         sorted(next(iter(st.candidates.values())).distances) if st.candidates else [])
+                     for n, st in ident.species.items()}, M.work_done())
+
+        old = I.IDENTIFY_WORK
+        try:
+            I.IDENTIFY_WORK = 30          # small: species are cut off part way
+            a, b = run(), run()
+        finally:
+            I.IDENTIFY_WORK = old
+            os.unlink(path)
+        self.assertGreater(a[1], 0)
+        self.assertEqual(a, b)
 
 
 AUDIT_MECH = """ELEMENTS H O C END

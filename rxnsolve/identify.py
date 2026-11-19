@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from .chemkin import Mechanism, Reaction, read_known_smiles
 from .elements import hill_formula
 from .isomers import enumerate_isomers, plausibility
-from .mcd import generate_completions, sigma_distance, solve_reaction
+from .mcd import generate_completions, reset_search_state, sigma_distance, solve_reaction, work_done
 from .molecule import Molecule
 from .names import feature_bonus, name_candidates, name_features
 from .smiles import SmilesError, canonical_smiles, parse_smiles
@@ -50,7 +50,11 @@ GEN_PER_REACTION = 60    # reaction-built structures kept per witness reaction
 BIG_SIDE_HEAVY = 14      # above this many heavy atoms on a side ...
 BIG_SIDE_DEPTH = 2       # ... search at most this many bond deletions on each side (3 otherwise)
 
-IDENTIFY_SECONDS = 15.0  # per open species per round
+# Budgets are search effort (mcd.work_done, about one unit per microsecond on
+# the benchmark laptop), not seconds, so results do not depend on machine speed
+# or load. They replace limits of 15 s per species and 1800 s per run.
+IDENTIFY_WORK = 15_000_000   # per open species per round
+RUN_WORK = 1_800_000_000     # whole run
 IDENTIFY_REACTIONS = 30  # witness reactions scored per species, elementary and small first
 BIG_SPECIES_HEAVY = 10   # above this many heavy atoms a species gets the smaller limits below
 BIG_CANDIDATES = 50      # candidates scored for a big species (160 otherwise)
@@ -61,7 +65,7 @@ PARTIAL_MIN_REACTIONS = 10  # a species cut off by the budget needs this many sc
 AUDIT_REACTIONS = 24     # witness reactions scored, elementary and small first
 AUDIT_GEN_REACTIONS = 6  # of those, reactions used to build alternatives
 AUDIT_CANDIDATES = 40    # alternatives scored besides the given structure
-AUDIT_SECONDS = 20.0     # time budget; scoring stops after the current reaction
+AUDIT_WORK = 20_000_000  # effort budget (about 20 s); scoring stops after the current reaction
 
 # Ground-state spin where Lewis theory (which pairs every electron it can)
 # gets it wrong: Hund's rule for atoms and the classic triplet molecules.
@@ -241,10 +245,21 @@ def spin_from_name(name: str, formula: Counter | None) -> int | None:
     return None
 
 
+def _reset_caches() -> None:
+    """Empty every structure cache whose filling is counted as search effort."""
+    from . import isomers, smiles, thermo
+    reset_search_state()
+    isomers._PLAUSIBILITY.clear()
+    smiles._CANON_SMILES.clear()
+    thermo._FEATURES.clear()
+    _LOW_SPIN.clear()
+    _EQUIV_H.clear()
+
+
 class Identifier:
     def __init__(self, mech: Mechanism, known: dict[str, str] | None = None,
                  use_names: bool = True, threshold: float = 0.9, verbose: bool = False,
-                 max_rounds: int = 40, time_limit: float = 1800.0, thermo="auto",
+                 max_rounds: int = 40, time_limit: float | None = None, thermo="auto",
                  exclude_models: set[str] | None = None, use_spin_labels: bool = True):
         self.mech = mech
         # spin labels in names ((S), CH2*, SING, (1D), (T)) are spin annotations,
@@ -280,6 +295,9 @@ class Identifier:
         self._gen_done: set[tuple[str, int]] = set()
         self.solutions: dict[int, object] = {}
         self.inert = set()
+        # effort counts work actually done: start from empty caches, so a run
+        # gives the same result whatever ran before it in this process
+        _reset_caches()
 
     # ------------------------------------------------------------ helpers
     def say(self, msg: str) -> None:
@@ -495,9 +513,10 @@ class Identifier:
         return side(r.reactants), side(r.products)
 
     def reaction_generated(self, st: SpeciesState, rxns: list[Reaction],
-                           deadline: float | None = None) -> None:
+                           stop: float | None = None) -> None:
+        """Add structures that complete reactions with few bond edits, until work_done() passes stop."""
         for r in rxns:
-            if deadline is not None and time.time() > deadline:
+            if stop is not None and work_done() > stop:
                 break
             tag = (st.name, r.index)
             if tag in self._gen_done:
@@ -519,13 +538,13 @@ class Identifier:
             max_side = 2 if heavy_other <= 12 else 1
             try:
                 gens = generate_completions(other, same, max_edits=3, max_side=max_side,
-                                            deadline=deadline)
+                                            stop=stop)
             except RecursionError:
                 continue
             # fewest-edit structures first; one reaction adds at most GEN_PER_REACTION
             ranked = sorted(gens.items(), key=lambda kv: kv[1][1])[:GEN_PER_REACTION]
             for key, (mol, edits) in ranked:
-                if deadline is not None and time.time() > deadline:
+                if stop is not None and work_done() > stop:
                     break
                 if Counter(mol.formula()) != st.formula:
                     continue
@@ -535,11 +554,11 @@ class Identifier:
         self._normalize_priors(st)
 
     def score_species(self, st: SpeciesState, rxns: list[Reaction], max_candidates: int = 160,
-                      deadline: float | None = None, must_keep: set | None = None):
+                      stop: float | None = None, must_keep: set | None = None):
         """Score candidates; returns (scored candidates, reactions actually used).
 
         Distances are filled reaction by reaction for all candidates, so when
-        the deadline passes every candidate has been judged on the same
+        work_done() passes ``stop`` every candidate has been judged on the same
         reactions.
         """
         cands = list(st.candidates.values())
@@ -579,7 +598,7 @@ class Identifier:
             c.log_like = 0.0
         used = []
         for r in rxns:
-            if deadline is not None and time.time() > deadline:
+            if stop is not None and work_done() > stop:
                 break
             for c in cands:
                 if r.index in c.distances:
@@ -691,14 +710,19 @@ class Identifier:
     # ------------------------------------------------------------ main loop
     def run(self) -> "Identifier":
         t0 = time.time()
+        w0 = work_done()
         if not self.species:          # audit() may already have set things up
             self.setup()
         self.generate_initial_candidates()
         thresholds = [self.threshold, 0.8, 0.65, 0.5]
         level = 0
         for rnd in range(1, self.max_rounds + 1):
-            if time.time() - t0 > self.time_limit:
-                self.say("time limit reached")
+            if work_done() - w0 > RUN_WORK:
+                self.say("work limit for the run reached")
+                break
+            if self.time_limit is not None and time.time() - t0 > self.time_limit:
+                # a wall-clock stop depends on machine speed: results may differ between runs
+                self.say("time limit reached (results now depend on machine speed)")
                 break
             open_species = [s for s in self.species.values() if not s.resolved and s.formula is not None]
             if not open_species:
@@ -709,11 +733,11 @@ class Identifier:
                 big = sum(v for k, v in st.formula.items() if k != "H") > BIG_SPECIES_HEAVY
                 # per-species budget for this round; distances are cached on the
                 # candidates, so the next round continues where this one stopped
-                deadline = time.time() + IDENTIFY_SECONDS
+                stop = work_done() + IDENTIFY_WORK
                 if rxns:
-                    self.reaction_generated(st, rxns[:BIG_GEN_REACTIONS] if big else rxns, deadline=deadline)
+                    self.reaction_generated(st, rxns[:BIG_GEN_REACTIONS] if big else rxns, stop=stop)
                 _, used = self.score_species(st, rxns, max_candidates=BIG_CANDIDATES if big else 160,
-                                             deadline=deadline)
+                                             stop=stop)
                 if len(used) < min(len(rxns), PARTIAL_MIN_REACTIONS):
                     continue      # too little evidence scored yet to decide this round
                 ranked = st.ranked()
@@ -781,7 +805,7 @@ class Identifier:
         return self._rank_witnesses(name, self.witness_reactions(name))
 
     def audit(self, min_gap: float = 3.0, verbose: bool = False,
-              seconds: float = AUDIT_SECONDS) -> list[dict]:
+              work: float = AUDIT_WORK) -> list[dict]:
         """Check given structures (``known``) against the reaction and thermo evidence.
 
         Every known species is put back in play with alternatives from its
@@ -801,7 +825,7 @@ class Identifier:
         t_all = time.time()
         for k, st in enumerate(known, 1):
             t0 = time.time()
-            deadline = t0 + seconds
+            stop = work_done() + work
             given = st.chosen
             st.status = "unresolved"
             saved = dict(st.candidates)
@@ -823,7 +847,7 @@ class Identifier:
                 iso = self._iso_cache[fkey] or []
                 for mol in sorted(iso, key=lambda m: -plausibility(m)[0])[:AUDIT_CANDIDATES]:
                     self._add_candidate(st, mol, "formula")
-                self.reaction_generated(st, rxns[:AUDIT_GEN_REACTIONS], deadline=deadline)
+                self.reaction_generated(st, rxns[:AUDIT_GEN_REACTIONS], stop=stop)
                 # the given structure is scored like any other candidate
                 st.multiplicity = saved_mult
                 g = self._make_candidate(st, given.mol, "formula")
@@ -841,7 +865,7 @@ class Identifier:
                     audit_p = 1.0
                     continue
                 scored, used = self.score_species(
-                    st, rxns, max_candidates=AUDIT_CANDIDATES + 1, deadline=deadline,
+                    st, rxns, max_candidates=AUDIT_CANDIDATES + 1, stop=stop,
                     must_keep={g.key})
                 if len(used) < len(rxns):
                     self.audit_partial.append({"species": st.name, "reactions_checked": len(used),

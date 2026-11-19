@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from rxnsolve.chemkin import parse_chemkin, read_known_smiles  # noqa: E402
 from rxnsolve.identify import Identifier  # noqa: E402
+from rxnsolve.mcd import work_done  # noqa: E402
 from rxnsolve.smiles import parse_smiles  # noqa: E402
 
 MODELS = os.path.join(os.path.dirname(os.path.dirname(HERE)), "RMG-models")
@@ -44,7 +45,8 @@ def main(argv=None):
                     help="number of species to give as known (random, reproducible)")
     ap.add_argument("--out", default=None, help="write JSON results here")
     ap.add_argument("--verbose", action="store_true")
-    ap.add_argument("--time-limit", type=float, default=1800)
+    ap.add_argument("--time-limit", type=float, default=None,
+                    help="wall-clock stop in seconds (default: none; results then depend on machine speed)")
     ap.add_argument("--no-thermo", action="store_true", help="ignore thermochemistry evidence")
     ap.add_argument("--no-spin-labels", action="store_true",
                     help="blind to spin labels in names too ((S), CH2*, SING, (1D))")
@@ -73,6 +75,7 @@ def main(argv=None):
                        exclude_models={args.model})
     ident.run()
     dt = time.time() - t0
+    work = round(work_done())
 
     rows = []
     correct = wrong = unresolved = 0
@@ -105,7 +108,7 @@ def main(argv=None):
                 f"{sum(r['verdict'] == 'OK' for r in big)} correct, "
                 f"{sum(r['verdict'] == 'WRONG' for r in big)} wrong, "
                 f"{sum(r['verdict'] == 'open' for r in big)} open")
-    print(f"\n=== {args.model}  mode={args.mode}  seeds={len(seeds)}  ({dt:.1f} s)")
+    print(f"\n=== {args.model}  mode={args.mode}  seeds={len(seeds)}  ({dt:.1f} s, work {work / 1e6:.1f} M)")
     print(f"species scored: {total}   correct: {correct}   wrong: {wrong}   unresolved: {unresolved}"
           f"   truth in top-3: {in_top3}")
     print(big_line)
@@ -119,7 +122,7 @@ def main(argv=None):
                   f"n={r['n_cand']} {r['method']}")
     if args.out:
         with open(args.out, "w") as fh:
-            json.dump(dict(model=args.model, mode=args.mode, seeds=seeds, seconds=dt,
+            json.dump(dict(model=args.model, mode=args.mode, seeds=seeds, seconds=dt, work=work,
                            correct=correct, wrong=wrong, unresolved=unresolved, rows=rows), fh, indent=1)
     return correct, wrong, unresolved
 

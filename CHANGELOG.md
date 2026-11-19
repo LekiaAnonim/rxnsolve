@@ -15,6 +15,19 @@
 - Benchmarks report large species (more than 10 heavy atoms) separately.
 
 ### Changed
+- Identification, audit and isomer enumeration are limited by work instead of
+  seconds: bond-deletion states, node visits in canonical labelling and Lewis
+  search nodes, weighted by their cost measured on USC, Aramco and Chernov
+  (R^2 = 0.97). The same input now gives the same result on any machine and
+  under any load. Before, 8 of the 158 Narayanaswamy species could change
+  between two runs. The budgets equal the old limits on the benchmark laptop
+  with 3 runs in parallel: 15 s per species per round, 20 s per audited
+  species, 1800 s per run. `--time-limit` is now off by default.
+  GRI, USC and Aramco results do not change. Narayanaswamy gives 122 / 16 / 20
+  (was 114 to 118 / 18 to 23 / 21 to 22); Chernov has one more wrong large
+  species (`A3C2H`, open before).
+- Each Identifier starts with empty structure caches, so a second run in the
+  web app gives the same result as the first.
 - Entropy and Cp uncertainty widens up to 3x for groups seen in fewer than 10
   structures, and deviations within one sigma count as no evidence.
 - A thermo card whose H298 fits no candidate is down-weighted as a whole,
@@ -27,6 +40,12 @@
   which never finish.
 
 ### Fixed
+- Memory: the bond-deletion cache and the side-state cache had no limit. On
+  Narayanaswamy a run reached 14 GB in 200 s and 18 GB later, and parallel runs
+  filled swap. Both caches now drop the least recently used entries (at most
+  200,000 deletion states). Distances do not change; a run stays near 3 GB.
+  Each deletion state keeps the molecule its bonds were deleted from, so atom
+  maps stay correct after an entry is dropped.
 - Uniqueness compared spin as written, so a radical given in SMILES.txt and the
   same radical found by the engine counted as different species. It now
   compares the stated spin or the Lewis ground state.

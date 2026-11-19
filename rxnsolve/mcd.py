@@ -21,14 +21,70 @@ distribution into the product one.
 from __future__ import annotations
 
 import itertools
-from collections import Counter
+from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 
 from .elements import hill_formula
-from .lewis import LewisStructure, solve_lewis
-from .molecule import Molecule, component_canon, isomorphism
+from . import lewis as _lewis
+from .lewis import SEARCH_NODES, LewisStructure, solve_lewis
+from .molecule import REFINE_VISITS, Molecule, component_canon, isomorphism
 
 MAX_SIDE_DEPTH = 3
+
+
+# ====================================================================
+# Search effort
+# ====================================================================
+
+# Work is counted in operations, not seconds, so a budget stops the search at
+# the same point on any machine and under any load. Three operations carry
+# the cost:
+#   states  bond-deletion states built (molecule copy and split)
+#   refine  node visits in colour refinement (canonical labelling)
+#   lewis   nodes of the Lewis bond-order search
+# The weights are microseconds per operation, fitted on 985 species-rounds of
+# USC Mech II, AramcoMech 1.3 and Chernov (R^2 = 0.97; for rounds over 2 s the
+# prediction is within 0.66 to 1.42 of the measured time in 90% of cases).
+# One unit is therefore about one microsecond on the benchmark laptop. Counts
+# of side combinations, key comparisons, assembled structures and scored
+# candidates did not improve the fit.
+EFFORT = {"states": 0}
+EFFORT_WEIGHT = {"states": 28.8, "refine": 0.59, "lewis": 2.45}
+
+
+def effort() -> dict:
+    """Operation counts since the last reset, by kind."""
+    return {"states": EFFORT["states"], "refine": REFINE_VISITS[0], "lewis": SEARCH_NODES[0]}
+
+
+def work_done() -> float:
+    """Weighted search effort since the last reset, in microsecond-equivalents."""
+    w = EFFORT_WEIGHT
+    return w["states"] * EFFORT["states"] + w["refine"] * REFINE_VISITS[0] + w["lewis"] * SEARCH_NODES[0]
+
+
+def reset_search_state() -> None:
+    """Empty the search caches of this module and the effort counts.
+
+    Effort counts work actually done, so a run that starts with caches filled
+    by an earlier run would reach its budget later. Identifier resets these
+    and the other structure caches, so the same input gives the same result in
+    a fresh process and in the web app.
+    """
+    global _LEVEL_STATES, _SIDE_COMBOS
+    _LEVEL_CACHE.clear()
+    _LEVEL_OWNERS.clear()
+    _LEVEL_STATES = 0
+    _SIDE_CACHE.clear()
+    _SIDE_COMBOS = 0
+    _ISO_CACHE.clear()
+    _LEWIS_CACHE.clear()
+    _ATOM_TYPES.clear()
+    _lewis._FEASIBLE.clear()
+    for k in EFFORT:
+        EFFORT[k] = 0
+    REFINE_VISITS[0] = 0
+    SEARCH_NODES[0] = 0
 
 
 # ====================================================================
@@ -36,12 +92,13 @@ MAX_SIDE_DEPTH = 3
 # ====================================================================
 
 class _State:
-    __slots__ = ("deleted", "mol", "comps")
+    __slots__ = ("deleted", "mol", "comps", "base")
 
-    def __init__(self, deleted, mol, comps):
-        self.deleted = deleted      # tuple of (i, j) bonds removed, in molecule indices
+    def __init__(self, deleted, mol, comps, base):
+        self.deleted = deleted      # tuple of (i, j) bonds removed, in the indices of base
         self.mol = mol              # molecule with those bonds removed
         self.comps = comps          # list of (atom list, key)
+        self.base = base            # the molecule the bonds were deleted from
 
     @property
     def key(self):
@@ -54,7 +111,7 @@ class DeletionLevels:
     def __init__(self, mol: Molecule):
         self.mol = mol
         comps = [(c, component_canon(mol, c)[0]) for c in mol.components()]
-        root = _State((), mol, comps)
+        root = _State((), mol, comps, mol)
         self.levels: list[dict[tuple, _State]] = [{root.key: root}]
         self._memo: dict = {}
 
@@ -82,14 +139,18 @@ class DeletionLevels:
                             if parent in seen_h_parent:
                                 continue
                             seen_h_parent.add(parent)
+                        EFFORT["states"] += 1
                         child = m.copy()
                         child.remove_bond(i, j)
                         sub = _split_component(child, comp, self._memo)
                         comps = st.comps[:ci] + sub + st.comps[ci + 1:]
                         key = tuple(sorted(k for _, k in comps))
                         if key not in nxt:
-                            nxt[key] = _State(st.deleted + ((i, j),), child, comps)
+                            nxt[key] = _State(st.deleted + ((i, j),), child, comps, st.base)
         self.levels.append(nxt)
+        global _LEVEL_STATES
+        if self in _LEVEL_OWNERS:
+            _LEVEL_STATES += len(nxt)
 
 
 def _split_component(mol: Molecule, comp: list[int], memo: dict | None = None):
@@ -129,15 +190,35 @@ def _split_component(mol: Molecule, comp: list[int], memo: dict | None = None):
     return out
 
 
-_LEVEL_CACHE: dict[str, DeletionLevels] = {}
+# Deletion states keep a molecule copy each (about 8 kB). Unbounded, a large
+# mechanism reached 1.6 million states and 14 GB in 200 s, so the cache keeps at
+# most MAX_LEVEL_STATES states and drops the least recently used molecules.
+# Dropping only costs recomputation: the distance search is exact.
+MAX_LEVEL_STATES = 200_000
+_LEVEL_CACHE: "OrderedDict[str, DeletionLevels]" = OrderedDict()
+_LEVEL_OWNERS: set = set()
+_LEVEL_STATES = 0
+
+
+def _level_count(dl: DeletionLevels) -> int:
+    return sum(len(lv) for lv in dl.levels)
 
 
 def deletion_levels(mol: Molecule) -> DeletionLevels:
+    global _LEVEL_STATES
     k = mol.constitution_key()
     dl = _LEVEL_CACHE.get(k)
     if dl is None:
         dl = DeletionLevels(mol)
         _LEVEL_CACHE[k] = dl
+        _LEVEL_OWNERS.add(dl)
+        _LEVEL_STATES += _level_count(dl)
+    else:
+        _LEVEL_CACHE.move_to_end(k)
+    while _LEVEL_STATES > MAX_LEVEL_STATES and len(_LEVEL_CACHE) > 1:
+        _, old = _LEVEL_CACHE.popitem(last=False)
+        _LEVEL_OWNERS.discard(old)
+        _LEVEL_STATES -= _level_count(old)
     return dl
 
 
@@ -145,19 +226,31 @@ def deletion_levels(mol: Molecule) -> DeletionLevels:
 # Side states and sigma distance
 # ====================================================================
 
-_ISO_CACHE: dict[tuple[int, int], dict] = {}
+# key: ids of the two molecules; the value keeps both alive so the ids stay unique
+MAX_ISO_ENTRIES = 5_000
+_ISO_CACHE: "OrderedDict[tuple[int, int], tuple]" = OrderedDict()
 
 
 def _translate(st: _State, mol: Molecule):
-    """Deleted bonds of a cached state, renumbered onto ``mol``."""
-    base = deletion_levels(mol).mol
+    """Deleted bonds of a cached state, renumbered onto ``mol``.
+
+    The state's bonds are numbered as in the molecule they were deleted from
+    (``st.base``). That is not always the molecule cached now for the same
+    structure: side states can outlive an evicted deletion-level entry.
+    """
+    base = st.base
     if base is mol:
         return st.deleted
     k = (id(base), id(mol))
-    iso = _ISO_CACHE.get(k)
-    if iso is None:
-        iso = isomorphism(base, mol)
-        _ISO_CACHE[k] = iso
+    hit = _ISO_CACHE.get(k)
+    if hit is None:
+        hit = (base, mol, isomorphism(base, mol))
+        _ISO_CACHE[k] = hit
+        if len(_ISO_CACHE) > MAX_ISO_ENTRIES:
+            _ISO_CACHE.popitem(last=False)
+    else:
+        _ISO_CACHE.move_to_end(k)
+    iso = hit[2]
     return [(iso[i], iso[j]) for i, j in st.deleted]
 
 
@@ -178,7 +271,10 @@ def _compositions(total, parts):
             yield (first,) + rest
 
 
-_SIDE_CACHE: dict[tuple, dict] = {}
+# side results hold references to deletion states, so they are capped as well
+MAX_SIDE_COMBOS = 400_000
+_SIDE_CACHE: "OrderedDict[tuple, dict]" = OrderedDict()
+_SIDE_COMBOS = 0
 
 
 def side_states(mols: list[Molecule], depth: int) -> dict[tuple, tuple]:
@@ -186,9 +282,11 @@ def side_states(mols: list[Molecule], depth: int) -> dict[tuple, tuple]:
 
     Value: one representative choice = tuple of _State, one per molecule.
     """
+    global _SIDE_COMBOS
     sig = (tuple(m.constitution_key() for m in mols), depth)
     hit = _SIDE_CACHE.get(sig)
     if hit is not None:
+        _SIDE_CACHE.move_to_end(sig)
         return hit
     levels = [deletion_levels(m) for m in mols]
     out: dict[tuple, tuple] = {}
@@ -207,9 +305,11 @@ def side_states(mols: list[Molecule], depth: int) -> dict[tuple, tuple]:
             key = _merge(st.key for st in combo)
             if key not in out:
                 out[key] = combo
-    if len(_SIDE_CACHE) > 200000:
-        _SIDE_CACHE.clear()
     _SIDE_CACHE[sig] = out
+    _SIDE_COMBOS += len(out)
+    while _SIDE_COMBOS > MAX_SIDE_COMBOS and len(_SIDE_CACHE) > 1:
+        _, old = _SIDE_CACHE.popitem(last=False)
+        _SIDE_COMBOS -= len(old)
     return out
 
 
@@ -373,15 +473,14 @@ def _ring_closures(mol: Molecule):
 def generate_completions(other_side: list[Molecule], same_side_known: list[Molecule],
                          max_edits: int = 4, max_side: int = 2, max_fragments: int = 3,
                          ring_closure: bool = True, limit: int = 400,
-                         deadline: float | None = None) -> dict[str, tuple[Molecule, int]]:
+                         stop: float | None = None) -> dict[str, tuple[Molecule, int]]:
     """Structures X that make  other_side -> same_side_known + X  need <= max_edits.
 
     The unknown is assembled from the fragments left over after the known
     species are carved out of the opposite side, joined with the fewest new
-    bonds (plus, optionally, one ring closure).
+    bonds (plus, optionally, one ring closure). The search ends when
+    ``work_done()`` passes ``stop``.
     """
-    import time
-
     from .lewis import solve_lewis
 
     results: dict[str, tuple[Molecule, int]] = {}
@@ -405,7 +504,7 @@ def generate_completions(other_side: list[Molecule], same_side_known: list[Molec
                     base = a + b + (m - 1)
                     if base > max_edits:
                         continue
-                    if deadline is not None and time.time() > deadline:
+                    if stop is not None and work_done() > stop:
                         return results
                     frags = _fragments_for(xcombo, other_side, left)
                     if not frags:
@@ -416,7 +515,7 @@ def generate_completions(other_side: list[Molecule], same_side_known: list[Molec
                         if len(pool) > 200:
                             pool = pool[:200]
                     for mol in pool:
-                        if deadline is not None and time.time() > deadline:
+                        if stop is not None and work_done() > stop:
                             return results
                         _keep(results, mol, base, solve_lewis)
                         if ring_closure and base + 1 <= max_edits and base + 1 <= 3:
@@ -635,7 +734,7 @@ def solve_reaction(reactants: list[Molecule], products: list[Molecule],
             continue
         left_states = side_states(reactants, a)
         right_states = side_states(products, b)
-        for key in left_states.keys() & right_states.keys():
+        for key in sorted(left_states.keys() & right_states.keys()):
             dr = [(i + off, j + off) for st, m, off in zip(left_states[key], reactants, r_off)
                   for (i, j) in _translate(st, m)]
             dp = [(i + off, j + off) for st, m, off in zip(right_states[key], products, p_off)

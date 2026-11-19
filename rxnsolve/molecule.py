@@ -226,6 +226,11 @@ def skeleton(mol: Molecule, comp: list[int] | None = None):
     return nodes, hmap
 
 
+# node visits in colour refinement: a machine-independent measure of the work
+# of canonical labelling (read by mcd.work_done)
+REFINE_VISITS = [0]
+
+
 def _refine(nodes, colors, nbrs):
     """Colour refinement until the partition is equitable.
 
@@ -234,6 +239,7 @@ def _refine(nodes, colors, nbrs):
     """
     ncol = len(set(colors.values()))
     while True:
+        REFINE_VISITS[0] += len(nodes)
         sig = {}
         for v in nodes:
             sig[v] = (colors[v], tuple(sorted((e, colors[u]) for u, e in nbrs[v])))
