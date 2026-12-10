@@ -77,6 +77,22 @@
   duplicate PLOG expression (HCCO + OH, Wang 2026b) was removed and the photon
   symbol HV was dropped in Guo 2027 and Wang 2026c. The Methods of `main.tex`
   now say so instead of "as published".
+- `levers` command (`levers.py`, needs Cantera). For any mechanism, a fuel and
+  target species with a direction (`NO:down`, `H2:up`), it ranks the ways to
+  raise or lower the targets in a stirred reactor or in the rich-then-lean pair
+  (`--lean`). It changes one thing at a time and solves the reactor again from
+  the base state. The changes are the operating settings in both directions,
+  1% of an additive or 5% of a diluent in the inlet (`--additives`), and the
+  chemistry: each active rate doubled, the most sensitive ones made 10 times
+  faster or removed, and intermediate species removed with all their reactions.
+  Each row gives the change of every target and of the temperature, and flags a
+  target made more than 10% worse. For the best changes it gives the routes
+  whose contribution changed most and splits the change of the outlet into
+  feed, dilution and the chemistry of each stage. A greedy recipe applies the
+  best change that keeps the other targets within 10%, then ranks again
+  (`--steps`). Results can be written as JSON. A stage counts as burning when it
+  is hotter than its feed by 300 K or by half its equilibrium temperature rise,
+  whichever is smaller.
 - Name table: H2NO, HONO2 and HNNO (also cHNNO and tHNNO).
 - Forward prediction (`predict.py`, `python -m rxnsolve predict`). From reactants
   alone it lists every elementary channel of at most 1 (or 2) bonds broken and

@@ -9,6 +9,7 @@
     python -m rxnsolve predict  "CCC" "[OH]" [--break 2] [--all]
     python -m rxnsolve fit-barriers --models ../RMG-models
     python -m rxnsolve pathways mech.yaml --target NO N2O --fuel NH3 [--phi ...] [--pressure ...] [--lean ...]
+    python -m rxnsolve levers   mech.yaml --target NO:down CO:down --fuel CH4 [--phi 0.9] [--lean 0.5] ...
     python -m rxnsolve serve --models ../RMG-models     # web app on http://127.0.0.1:8770
 """
 
@@ -172,6 +173,24 @@ def cmd_pathways(a):
         print(f"\nresults -> {a.json}")
 
 
+def cmd_levers(a):
+    import json
+    from .levers import levers, report
+
+    try:
+        res = levers(a.mechanism, a.target, a.fuel, a.oxidizer, phi=a.phi, p=a.pressure, t_in=a.t_in,
+                     tau=a.tau, lean=a.lean, lean_tau=a.lean_tau, t_air=a.air_t, additives=a.additives,
+                     amount=a.amount, dilute=a.dilute, max_rates=a.max_rates, steps=a.steps, top=a.top,
+                     thermo_file=a.thermo)
+    except (RuntimeError, ValueError) as e:
+        sys.exit(str(e))
+    print(report(res, a.top))
+    if a.json:
+        with open(a.json, "w") as fh:
+            json.dump(res, fh, indent=1, default=float)
+        print(f"\nresults -> {a.json}")
+
+
 def cmd_fit_barriers(a):
     import json
     from .barriers import CORPUS_FILE, RULES_FILE, annotate_all, collect, corpus_table, cross_validate, \
@@ -278,6 +297,29 @@ def main(argv=None):
     p.add_argument("--max-sens", type=int, default=400, help="reactions to perturb, at most (default 400)")
     p.add_argument("--top", type=int, default=6, help="lines per list (default 6)")
     p.add_argument("--json", help="also write the results to this JSON file")
+    p = sub.add_parser("levers", help="ranked ways to raise or lower target species in a stirred reactor")
+    p.add_argument("mechanism", help="Cantera YAML, or CHEMKIN (converted with ck2yaml)")
+    p.add_argument("--thermo", help="CHEMKIN thermo file, when the mechanism file has none")
+    p.add_argument("--target", nargs="+", required=True,
+                   help="species and direction, e.g. NO:down CO:down or H2:up (default down); "
+                        "the first one ranks the changes")
+    p.add_argument("--fuel", required=True, help='fuel species, e.g. CH4 or "NH3:0.7, H2:0.3"')
+    p.add_argument("--oxidizer", default="O2:1, N2:3.76", help='default "O2:1, N2:3.76" (air)')
+    p.add_argument("--phi", type=float, default=1.0, help="equivalence ratio (rich stage with --lean)")
+    p.add_argument("--pressure", type=float, default=1.0, help="atm (default 1)")
+    p.add_argument("--t-in", type=float, default=600.0, help="inlet temperature, K (default 600)")
+    p.add_argument("--tau", type=float, default=0.01, help="residence time, s (default 0.01)")
+    p.add_argument("--lean", type=float, help="overall lean phi: adds oxidizer and a second stirred reactor")
+    p.add_argument("--lean-tau", type=float, default=0.01, help="lean residence time, s (default 0.01)")
+    p.add_argument("--air-t", type=float, help="temperature of the added oxidizer, K (default: --t-in)")
+    p.add_argument("--additives", nargs="+", help="species to try adding to the inlet (default: common "
+                                                  "co-fuels, diluents and additives in the mechanism)")
+    p.add_argument("--amount", type=float, default=0.01, help="mole fraction added (default 0.01)")
+    p.add_argument("--dilute", type=float, default=0.05, help="mole fraction of a diluent added (default 0.05)")
+    p.add_argument("--max-rates", type=int, default=40, help="reactions whose rate is doubled (default 40)")
+    p.add_argument("--steps", type=int, default=3, help="steps of the recipe (default 3)")
+    p.add_argument("--top", type=int, default=10, help="lines per list (default 10)")
+    p.add_argument("--json", help="also write the results to this JSON file")
     p = sub.add_parser("fit-barriers", help="fit barrier rules from identified models")
     p.add_argument("--models", required=True, help="RMG-models layout: folders with SMILES.txt")
     p.add_argument("--workers", type=int, default=8)
@@ -305,6 +347,8 @@ def main(argv=None):
         cmd_fit_barriers(a)
     elif a.cmd == "pathways":
         cmd_pathways(a)
+    elif a.cmd == "levers":
+        cmd_levers(a)
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ Pure Python 3.9+, standard library only. No RDKit, no RMG, no cluster.
 | Web app            | `webapp.py`, `pipeline.py` | connect RMG-models, pick a mechanism, run identify/audit, browse the reports                                                                                                                            |
 | Candidate channels | `predict.py`, `barriers.py`  | from reactants alone, every elementary channel (bonds broken and formed, products) with what the corpus of mechanisms knows about it (the exact rate at 1000 K, a barrier-rule estimate, or no precedent). Not a mechanism generator |
 | Pathways           | `pathways.py`                | for a mechanism, a fuel and a target species, the reactions that make and destroy it in a stirred reactor or a rich-then-lean pair of them, where the fuel's atoms end up and through which bonds, which steps form and break each bond type, and what the target is sensitive to (needs Cantera) |
+| Levers             | `levers.py`                  | for a mechanism, a fuel and target species to raise or lower, the operating changes, inlet additions and chemistry changes (steps made faster or removed, species removed) ranked by their effect on every target, why the best ones work, and a recipe of changes applied in turn (needs Cantera) |
 
 ## Electron spin (singlet, doublet, triplet, ...)
 
@@ -486,6 +487,76 @@ again. The surviving share falls as the rate constant of NH + NO → N₂O + H r
 most 0.04% of the NOx. Three mechanisms fall outside the band, and the study's
 README gives the reaction that puts each one there.
 
+## Ways to raise or lower a species (`levers`)
+
+`levers` answers the question "what can I change to get more or less of this
+species?". You give a mechanism, a fuel and one or more targets, each with a
+direction (`NO:down`, `H2:up`; the default is down). It changes one thing at a
+time, solves the stirred reactor (or the rich-then-lean pair with `--lean`) again
+from the base state, and ranks the changes by how far they move the first target
+in its direction. Each row also gives the change of every other target and of the
+temperature, and says when another target gets more than 10% worse.
+
+Three kinds of change are tried.
+
+1. Operating settings. Equivalence ratio ±0.05, pressure ×1.5 and ÷1.5, inlet
+   temperature ±50 K and residence time ×1.5 and ÷1.5. With `--lean` also the lean
+   equivalence ratio, the lean residence time and the temperature of the added
+   oxidizer (±100 K).
+2. Additions to the inlet. 1% of a co-fuel or additive (H₂, CO, CH₄, C₂H₂, CH₃OH,
+   H₂O₂, NH₃, NO and others) or 5% of a diluent (N₂, H₂O, CO₂, Ar, He), from the
+   species that the mechanism has. `--additives` gives your own list, and
+   `--amount` and `--dilute` the mole fractions.
+3. Chemistry. For the reactions that carry most of the targets' production and
+   destruction (`--max-rates`, default 40), each rate is doubled, which gives the
+   local sensitivity. The most sensitive ones are then made 10 times faster (what a
+   catalyst for that step would do) and removed. Last, intermediate species are
+   removed one at a time with all their reactions. These are changes to the
+   mechanism, not to a reactor. They show which steps an additive or a catalyst
+   would have to speed up or block.
+
+For the best changes the report says why. The feed and the contribution of every
+reaction in every stage add up to the outlet mole fraction of the target. The
+change of the outlet is split into what the feed carries in, dilution (mixing
+alone, such as more added air diluting the rich-stage gas) and the change in the
+chemistry of each stage. The chemistry change is grouped by the species that the
+target is exchanged with (NO ⇄ N₂ + O, NO ⇄ HNO, ...), so a fast cycle such as
+NO + O → NO₂, NO₂ + H → NO + OH shows only its net effect. Last, a recipe applies
+the best operating change or addition that keeps every other target within 10%,
+ranks the changes again from there, and repeats (`--steps`, default 3).
+
+```
+$ python -m rxnsolve levers chem_LMR-R.yaml --target NO:down N2O:down NH3:down --fuel NH3 \
+      --phi 1.15 --tau 0.05 --lean 0.5 --lean-tau 0.01
+```
+
+With the Stagni 2025 mechanism (34 species, 256 reactions) this takes about 4 s.
+The base case gives 958 ppm NO, 3.34 ppm N₂O and 0.74 ppm NH₃ at 2190 K in the
+rich stage and 1662 K in the lean stage.
+
+* Of the 14 operating changes, three make all three targets lower. Pressure ×1.5
+  lowers NO by 12%, N₂O by 5% and NH₃ by 9%. A rich residence time ×1.5 lowers them
+  by 9%, 28% and 35%, and a lean residence time ×1.5 by 1%, 11% and 18%. A leaner
+  lean stage (φ 0.45) lowers NO by 10% but raises N₂O by 53%.
+* No addition lowers all three. 5% Ar, N₂ or He lowers NO by 3 to 7% and raises N₂O
+  and NH₃ by 41 to 100%, and 5% H₂O raises all three.
+* In the chemistry, NH₂ + NO → NNH + OH made 10 times faster lowers NO by 33%, N₂O
+  by 46% and NH₃ by 48%, and N + OH → H + NO removed lowers them by 37%, 32% and
+  11%. N + NO → N₂ + O and NH + NO → H + N₂O made 10 times faster each lower NO by
+  47%, but the first raises NH₃ by 21% and the second raises N₂O by 109%.
+* The leaner lean stage lowers NO by 92 ppm. Of this, 56.5 ppm comes from dilution
+  and 35.4 ppm from the NO ⇄ NO₂ chemistry of the lean stage. The rich stage does not
+  change.
+* The recipe raises the pressure three times, to 3.4 atm. NO falls from 958 to
+  654 ppm, N₂O from 3.34 to 2.62 ppm and NH₃ from 0.74 to 0.73 ppm.
+
+The tool does not depend on ammonia. With GRI-Mech 3.0, CH₄ and air at φ 2,
+100 ms and a 700 K inlet, `--target H2:up CO2:down` gives 13.97% H₂ and 2.56% CO₂
+in about 3 s. A 750 K inlet raises H₂ by 4% and lowers CO₂ by 5%, and 1% C₂H₂ in
+the inlet raises H₂ by 6% and lowers CO₂ by 5%. In the chemistry, removing
+H₂ + O ⇄ H + OH raises H₂ by 6%. The recipe (1% C₂H₂, a 750 K inlet, 1% more
+C₂H₂) gives 16.12% H₂ and 2.21% CO₂.
+
 ## Usage
 
 ```bash
@@ -524,6 +595,10 @@ python -m rxnsolve pathways chem.yaml --target NO N2O --fuel NH3 --phi 0.6 0.8 1
 python -m rxnsolve pathways chem.inp --thermo therm.dat --target CO --fuel CH4 --at 0.9:1 --json out.json
 python -m rxnsolve pathways chem.yaml --target NO N2O --fuel NH3 --phi 0.8 1.2 --tau 0.001 0.01 0.1 --at 1.2:1:0.05
 python -m rxnsolve pathways chem.yaml --target NO N2O --fuel NH3 --phi 1.0 1.1 1.2 1.3 1.4 --lean 0.5 --tau 0.01 0.05
+
+# ways to lower NO, N2O and NH3 from a rich-then-lean NH3 burner, or to raise H2 from rich CH4 (needs Cantera)
+python -m rxnsolve levers chem.yaml --target NO:down N2O:down NH3:down --fuel NH3 --phi 1.15 --tau 0.05 --lean 0.5
+python -m rxnsolve levers gri30.yaml --target H2:up CO2:down --fuel CH4 --phi 2 --tau 0.1 --t-in 700 --json out.json
 ```
 
 Python API:
@@ -603,6 +678,12 @@ python3 -m unittest discover -s tests -v
   of the NO budget. Its
   sensitivity runs one reactor per perturbed reaction; in a large mechanism only
   the 400 most active reactions are perturbed (`--max-sens`).
+* `levers` uses the reactors of `pathways` and has their limits. It tries one step
+  size for each setting, one setting at a time, so it gives local effects. Two
+  changes together can act differently from the two apart, and the recipe takes the
+  best single step each time, so it can miss a better combination. A rate made 10
+  times faster or removed is a change to the mechanism. Nothing says that an
+  additive or a catalyst can make that change.
 * Atom histories follow an atom only through reactions that the reaction solver
   can map. A species without a structure breaks the map of each of its reactions.
   The atom then moves by element count, and its first bond is not recorded in that
