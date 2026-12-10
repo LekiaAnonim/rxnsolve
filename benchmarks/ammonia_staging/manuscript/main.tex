@@ -1,0 +1,524 @@
+% Draft manuscript. Every number in the text comes from data/manuscript_numbers.json, which
+% manuscript_numbers.py writes from the data files of this folder. The figure captions and the
+% two tables are written by scripts; do not edit their numbers by hand.
+\documentclass[preprint,12pt]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\graphicspath{{../figures/}}
+\biboptions{sort&compress}
+\journal{Combustion and Flame}
+
+\newcommand{\fox}{f_\mathrm{ox}}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+\begin{frontmatter}
+
+\title{Ammonia mechanisms disagree on the NO of rich-lean combustion because they predict
+different NO destruction, not different NO formation}
+
+\author{Lekia Prosper}
+\affiliation{organization={Northeastern University},
+            city={Boston},
+            state={MA},
+            country={USA}}
+% \todo{co-authors, department and corresponding-author email}
+
+\begin{abstract}
+Rich-lean staging is the main method proposed to limit the NO from ammonia combustion. We
+modelled a staged combustor as two adiabatic perfectly stirred reactors and ran it with 32
+recent ammonia mechanisms, one from each research group. For 29 of them the rich-stage
+equivalence ratio that gives the least NO is 1.10 to 1.20 at 1~atm and 1.10 or 1.15 at
+20~atm. At that equivalence ratio their outlet NO spans 725 to 1,163~ppm at 1~atm and 226 to
+444~ppm at 20~atm. To find the cause of this spread, we follow each fuel nitrogen atom through
+the atom map of every reaction. In a steady flow reactor the path of the atom is an absorbing
+Markov chain, and one linear solve per reactor gives the probability of each outcome. The state
+of the chain records whether the atom has ever been bonded to oxygen. The fuel-nitrogen NO yield
+is then exactly the product of two shares, the share of fuel nitrogen that is ever bonded to
+oxygen and the share of that nitrogen which leaves as NO. All 29 mechanisms bond 39 to 46\% of
+the fuel nitrogen to oxygen at 1~atm, but only 1.3 to 2.3\% of that nitrogen leaves as NO. The
+variance of the logarithm of the surviving share is 93 to 113\% of the variance of the logarithm
+of the NO yield, and that of the oxidized share is 3 to 16\%. In the median mechanism 43\% of the
+N$_2$ that leaves had been bonded to oxygen. The lean stage does less than 1\% of the oxidation
+but makes 28 to 37\% of the NO. Mechanism development for staged ammonia combustion should
+therefore concentrate on the reactions that destroy NO.
+\end{abstract}
+
+\begin{highlights}
+\item 32 ammonia mechanisms agree on the best rich-stage equivalence ratio, not on outlet NO.
+\item Each fuel nitrogen atom is followed as an absorbing Markov chain with a bond history.
+\item NO yield equals the oxidized share of fuel N times the surviving share of that N.
+\item The mechanisms differ in the surviving share, not in the oxidized share.
+\item The lean stage makes about one third of the NO from less than 1\% of the oxidation.
+\end{highlights}
+
+\begin{keyword}
+Ammonia \sep NO \sep rich-lean staging \sep kinetic mechanisms \sep atom tracking \sep Markov chain
+\end{keyword}
+
+\end{frontmatter}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Ammonia carries hydrogen and contains no carbon, so its combustion emits no CO$_2$
+\cite{valera2018,kobayashi2019}. Its nitrogen, however, can leave the combustor as NO.
+Gubbi et al.\ \cite{gubbi2024} note that several ammonia combustors emit one to two orders of
+magnitude more NO than current natural-gas combustors with dry low-NO$_x$ technology. The
+method proposed most often to lower this NO is rich-lean staging \cite{kobayashi2019}. The fuel
+first burns rich, where little oxygen is available to the nitrogen. Air is then added and the
+remaining fuel and hydrogen burn lean. Combustor and reactor-network studies show that the NO
+leaving such a system depends strongly on the equivalence ratio of the rich stage
+\cite{somarathne2017,mashruk2020,bedick2025,gubbi2024,lamioni2024}. Gubbi et al.\
+\cite{gubbi2024} calculated the lowest NO that a two-stage system can reach with a given exit
+temperature and residence time, and found 200 to 400~ppm at 1~bar and about 25~ppm at 20~bar.
+
+These predictions depend on the kinetic mechanism. Mashruk et al.\ \cite{mashruk2020} ran a
+rich-quench-lean reactor network with five mechanisms and found significant differences between
+them. Comparisons of many mechanisms against measurements reach the same conclusion. Szanthoffer
+et al.\ \cite{szanthoffer2023} tested 18 mechanisms against 4,898 measured points and found that
+the performance of a mechanism changes with the type of experiment. Girhe et al.\
+\cite{girhe2024} scored 16 models and found none that agrees with the data at all conditions.
+Grinberg Dana et al.\ \cite{grinbergdana2024} compared the parameters of 19 mechanisms published
+from 2018 to 2023. For twelve reactions the rate coefficients differ by three orders of
+magnitude or more at 1000~K, and the thermochemistry of many species is inconsistent between
+mechanisms. A designer who picks one mechanism therefore gets one of several different answers,
+and the usual comparisons do not say which chemistry causes the difference.
+
+The usual tools for this question are rate-of-production and sensitivity analysis
+\cite{turanyi2014}. Element flux analysis shows how much of an element moves from one species to
+another \cite{revel1994,grcar2006}. Helbig and Bohon \cite{helbig2024} assign the NO of
+a flame to sub-mechanisms by tracing reactions. Two methods follow individual atoms. The sum over
+histories representation of Bai, Davis and Skodje \cite{bai2015,bai2015sens,bai2019} follows a
+tagged atom from species to species as a sequence of random reaction events in a homogeneous
+reactor, and computes the probability of each pathway with time-ordered integrals and Monte Carlo
+sampling. Laurent, Frewin and Pepiot \cite{laurent2016} label atoms at chosen positions in the
+fuel and solve transfer equations for the labelled atoms alongside the species equations of a
+constant-volume reactor. Both methods are written for a closed reactor that changes with time.
+Neither gives the outcome of an atom in a steady flow reactor directly, and neither records the
+bonds an atom has made on its way. A question such as ``what share of the N$_2$ that leaves was
+once bonded to oxygen?'' then needs a full enumeration of pathways or a new set of labels.
+
+This paper makes three contributions. First, we write the path of a fuel atom through a chain of
+steady perfectly stirred reactors as an absorbing Markov chain \cite{kemeny1960}. The state of
+the chain is the species, the position of the atom in the species, and the bond history of the
+atom. One linear solve per reactor gives the exact probability of every outcome and the expected
+number of times each reaction moves the atom. Second, the bond history splits the NO yield into
+the share of fuel nitrogen that is ever bonded to oxygen and the share of that nitrogen which
+survives as NO. Third, we apply the method to a rich-lean staged combustor with 32 recent ammonia
+mechanisms. The results show that the mechanisms agree on the oxidized share and disagree on the
+surviving share, so the reactions that destroy NO cause most of the spread in predicted NO.
+
+% =====================================================================
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Mechanisms}
+\label{sec:mechanisms}
+
+We collected the mechanisms of recent ammonia papers. From each research group we took the latest
+mechanism, and the carbon-free mechanism when the group had one (26 mechanisms). We added the
+carbon-free mechanisms of six groups with one paper each. Of the 32 mechanisms, 18 contain only
+H, N and O. They have 17 to 460 species and 79 to 3,309 reactions. Table~\ref{tab:mechanisms}
+in the Appendix lists them. We used every mechanism as published. CHEMKIN files were converted to
+Cantera input with ck2yaml, with the thermochemistry file of the same paper where it was separate,
+and one Cantera CTI file was converted with cti2yaml. All simulations used Cantera 3.2
+\cite{cantera}.
+
+\subsection{Staged reactor}
+\label{sec:reactor}
+
+Ammonia and air enter at 600~K. The rich stage is an adiabatic perfectly stirred reactor at
+equivalence ratio $\phi_1$ from 1.00 to 1.40 in steps of 0.05, with a residence time $\tau_1 =
+50$~ms. Air at 600~K mixes into its outlet adiabatically and at once. The mass of air added per
+unit mass of rich-stage feed is
+\begin{equation}
+  \frac{m_\mathrm{air}}{m_1} = \frac{Y_\mathrm{F}(\phi_1)}{Y_\mathrm{F}(\phi_2)} - 1,
+  \label{eq:air}
+\end{equation}
+where $Y_\mathrm{F}(\phi)$ is the mass fraction of ammonia in an ammonia--air mixture at
+equivalence ratio $\phi$. Equation~\eqref{eq:air} holds because both mixtures contain the same
+mass of fuel. With $\phi_2 = 0.5$ the whole mixture is lean. The mixed stream then burns in a lean
+adiabatic perfectly stirred reactor with $\tau_2 = 10$~ms. Each reactor starts from the
+equilibrium state of its feed at constant enthalpy and pressure, and is integrated to steady
+state. A reactor counts as burning when its temperature exceeds the feed temperature by more than
+300~K or by half the equilibrium temperature rise, whichever is smaller. We ran the scan at 1 and
+20~atm. All 32 mechanisms burn in both stages at every condition.
+
+\subsection{Atom maps}
+\label{sec:maps}
+
+To follow an atom through a reaction we need to know which product atom each reactant atom
+becomes. The structures of the species come from a table of species names and, where a mechanism
+uses unusual names, from a file of names and SMILES strings. For each reaction, a reaction solver
+then finds the atom-to-atom map that breaks and forms the fewest bonds, the principle of minimum
+chemical distance \cite{jochum1980}. The solver searches deletions of bonds on both sides of the
+reaction until the two remaining graphs are isomorphic, and the isomorphism gives the map. For
+example, in NH + NO $\rightarrow$ N$_2$O + H the nitrogen of NH becomes the terminal nitrogen of
+N$_2$O, which is bonded only to nitrogen. The nitrogen of NO becomes the central nitrogen, which
+is bonded to nitrogen and to oxygen. When a species has no structure, its reactions have no map
+(Section~\ref{sec:untracked}).
+
+\subsection{The Markov chain of a fuel atom}
+\label{sec:chain}
+
+Consider one molecule of species $s$ in a steady perfectly stirred reactor with residence time
+$\tau$. The molecule leaves with the outflow at the rate $1/\tau$. Reaction $i$, in the direction
+of its net rate of progress $q_i$, consumes $\nu_{s,i}$ molecules of $s$. Each consumed molecule
+is one stoichiometric copy of $s$ in the reaction, and each copy has its own atom map. A given
+molecule of $s$ is consumed as copy $k$ of reaction $i$ at the rate $|q_i|/[s]$, where $[s]$ is the
+concentration of $s$. The total rate at which the molecule disappears is
+\begin{equation}
+  \Lambda_s = \frac{1}{\tau} + \sum_i \nu_{s,i}\,\frac{|q_i|}{[s]} .
+  \label{eq:lambda}
+\end{equation}
+An atom in the molecule takes part in each of these events. The state of the atom is
+$\sigma = (s, a, b, o)$. Here $a$ is the position of the atom in $s$, $b$ is the element of the
+first atom other than hydrogen to which the atom has been bonded (empty if there is none yet), and
+$o$ is 1 if the atom has ever been bonded to oxygen and 0 otherwise. If copy $k$ of reaction $i$
+consumes the molecule, the atom map of the reaction sends atom $a$ to position $a'$ of product
+$s'$. Let $\mathcal{N}(s',a')$ be the set of elements of the atoms other than hydrogen that are
+bonded to $a'$ in $s'$. The new state is $\sigma' = (s', a', b', o')$ with
+\begin{equation}
+  b' = \begin{cases} b & \text{if } b \neq \emptyset,\\
+        e(s',a') & \text{if } b = \emptyset,\end{cases}
+  \qquad
+  o' = \begin{cases} 1 & \text{if } o = 1 \text{ or } \mathrm{O} \in \mathcal{N}(s',a'),\\
+        0 & \text{otherwise.}\end{cases}
+  \label{eq:history}
+\end{equation}
+In Eq.~\eqref{eq:history}, $e(s',a')$ is oxygen when $\mathrm{O} \in \mathcal{N}(s',a')$, otherwise
+an element of $\mathcal{N}(s',a')$, and empty when $\mathcal{N}(s',a')$ is empty. The probability of the step from $\sigma$ to $\sigma'$ is the
+sum over the events that cause it,
+\begin{equation}
+  P_{\sigma\sigma'} = \sum_{(i,k)\,:\,\sigma \to \sigma'} \frac{|q_i|/[s]}{\Lambda_s} ,
+  \qquad
+  r_\sigma = \frac{1/\tau}{\Lambda_s} ,
+  \label{eq:P}
+\end{equation}
+where $r_\sigma$ is the probability that the atom leaves the reactor from state $\sigma$. The
+rates in Eqs.~\eqref{eq:lambda} and \eqref{eq:P} do not depend on the history of the atom, so the
+chain is Markovian. The history only labels the states.
+
+The states reachable from the fuel form a finite set. The outflow is the only way out, so the chain
+is absorbing \cite{kemeny1960}. Let $\boldsymbol{\pi}_0$ hold the probability of each starting
+state, the positions of the nitrogen atoms in the fuel molecules weighted by their mole fractions.
+The expected number of visits to each state is
+\begin{equation}
+  \mathbf{v} = (\mathbf{I} - \mathbf{P}^\mathsf{T})^{-1}\,\boldsymbol{\pi}_0 .
+  \label{eq:visits}
+\end{equation}
+Let the outcome class $c$ of a state be its species together with $b$ and $o$, and let
+$R_{\sigma c} = r_\sigma$ when $\sigma$ belongs to class $c$ and 0 otherwise. The probability that
+an atom in state $\sigma$ leaves in class $c$ is the element $G_{\sigma c}$ of
+\begin{equation}
+  \mathbf{G} = (\mathbf{I} - \mathbf{P})^{-1}\,\mathbf{R} ,
+  \label{eq:absorb}
+\end{equation}
+and the outcome of the fuel atoms is $\mathbf{f} = \boldsymbol{\pi}_0^\mathsf{T}\mathbf{G}$.
+Equations~\eqref{eq:visits} and \eqref{eq:absorb} are the standard results for absorbing chains
+\cite{kemeny1960}. We solve them with dense linear algebra; the chains in this study have 57 to
+939 states.
+
+In the staged reactor the outflow of the rich stage enters the lean stage, and an atom keeps its
+state when it passes from one stage to the other. We therefore solve the lean stage first and
+replace the outflow matrix of the rich stage by
+\begin{equation}
+  R^{(1)}_{\sigma c} = r^{(1)}_\sigma\, G^{(2)}_{\sigma c} ,
+  \label{eq:stage}
+\end{equation}
+where the superscripts number the stages. The atoms that enter the lean stage have the
+distribution $v^{(1)}_\sigma r^{(1)}_\sigma$, which gives the visits of Eq.~\eqref{eq:visits} in
+that stage. Equation~\eqref{eq:stage} extends to any series of reactors.
+
+\subsection{Oxidized share and surviving share}
+\label{sec:split}
+
+Every nitrogen atom in NO or NO$_2$ is bonded to oxygen, so every fuel atom that leaves as NO or
+NO$_2$ has $o = 1$. Let $y$ be the share of fuel nitrogen that leaves as NO or NO$_2$, and let
+$\fox$ be the share that leaves with $o = 1$. Then
+\begin{equation}
+  y = \fox\, s , \qquad s = \frac{y}{\fox} ,
+  \label{eq:split}
+\end{equation}
+where $s$ is the share of the oxidized nitrogen that survives as NO or NO$_2$. Equation~\eqref{eq:split}
+is exact. Across a set of mechanisms, the logarithm of Eq.~\eqref{eq:split} gives
+\begin{equation}
+  \operatorname{Var}(\ln y) = \operatorname{Var}(\ln \fox) + \operatorname{Var}(\ln s)
+  + 2\operatorname{Cov}(\ln \fox, \ln s) ,
+  \label{eq:variance}
+\end{equation}
+so Eq.~\eqref{eq:variance} shows how much of the spread of $y$ comes from each share.
+
+The step in which $b$ changes from empty to an element is the step that gives the atom its first
+bond to a heavy atom. We call it the decision of the atom. The share of fuel atoms that reaction
+$i$ decides, together with the outcome of those atoms, is
+\begin{equation}
+  \mathbf{D}_i = \sum_{\sigma \to \sigma' \text{ by } i,\ b = \emptyset,\ b' \neq \emptyset}
+  v_\sigma\, P^{(i)}_{\sigma\sigma'}\, \mathbf{G}_{\sigma'} ,
+  \label{eq:decision}
+\end{equation}
+where $P^{(i)}_{\sigma\sigma'}$ is the part of Eq.~\eqref{eq:P} that comes from reaction $i$. For
+drawing, we collect the states by species and by $o$. The expected number of steps that a fuel atom
+makes from collected state $A$ to collected state $B$ is
+\begin{equation}
+  n_{AB} = \sum_{\sigma \in A}\ \sum_{\sigma' \in B} v_\sigma\, P_{\sigma\sigma'} ,
+  \label{eq:steps}
+\end{equation}
+summed over both stages.
+
+\subsection{Reactions without an atom map}
+\label{sec:untracked}
+
+When a reaction has no atom map, the atom goes to a product that contains its element, chosen in
+proportion to the number of such atoms in each product, and its history does not change. We count
+the expected number of such steps per fuel atom. It is zero in 15 of the 29 mechanisms of
+Section~\ref{sec:survival}, and at most 0.23 (Ou 2025 \cite{m090_Ou_2025}). As a check, the outcome
+$\mathbf{f}$ of Eq.~\eqref{eq:absorb} agrees with a nitrogen mass balance of a single stirred reactor
+to within 0.2\% of the fuel nitrogen in our tests. The chain follows only the nitrogen of the fuel.
+NO formed from the N$_2$ of the air is not part of $y$ (Section~\ref{sec:air}).
+
+\subsection{Rate constants}
+\label{sec:rates}
+
+For 14 nitrogen steps we evaluated the forward rate constant of each mechanism at 2000~K and
+1~atm, summed over duplicate reactions and over both written directions. We compare them with the
+results of the chain by Spearman rank correlation across mechanisms.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{The mechanisms agree on the best rich equivalence ratio}
+\label{sec:optimum}
+
+\input{../figures/fig_staging_optimum_caption.tex}
+
+Figure~\ref{fig:staging_optimum} shows the outlet NO against $\phi_1$. All mechanisms give a
+minimum. A leaner rich stage makes more NO itself. A richer rich stage leaves more ammonia, which
+the lean stage oxidizes. For 29 of the 32 mechanisms the best $\phi_1$ is 1.10 to 1.20 at 1~atm
+(1.15 for 23 of them) and 1.10 or 1.15 at 20~atm (1.10 for 25 of them). At $\phi_1 = 1.15$ and
+1~atm the rich stage runs at 2,182 to 2,199~K, the lean stage at 1,659 to 1,667~K, and the outlet
+NO is 725 to 1,163~ppm (median 939~ppm). This is less than the equilibrium value of the whole
+mixture, 1,598 to 1,720~ppm. At $\phi_1 = 1.0$ the same mechanisms give 2,215 to 3,781~ppm. At
+20~atm and $\phi_1 = 1.10$ the outlet NO is 226 to 444~ppm (median 372~ppm). The highest value is
+1.6 times the lowest at 1~atm and 2.0 times at 20~atm. So the mechanisms agree on the design
+choice and disagree on the NO that results from it. Outlet N$_2$O is small at the best $\phi_1$,
+1.7 to 6.4~ppm at 1~atm and 0.8 to 2.0~ppm at 20~atm.
+
+These NO values are higher than the minimum of Gubbi et al.\ \cite{gubbi2024}, who also optimized
+the residence times and added a zone in which NO relaxes towards equilibrium before the air is
+added. Our reactor has fixed residence times and no such zone, so the two results are not directly
+comparable.
+
+\subsection{Three mechanisms fall outside the band}
+\label{sec:outliers}
+
+Three mechanisms are drawn separately in Fig.~\ref{fig:staging_optimum}. Each has one feature that
+the others lack.
+\begin{itemize}
+\item Kov\'acs 2026 \cite{m070_Kovacs_2026}, a data-driven model with 33 species, gives its least
+NO at $\phi_1 = 1.0$, 164~ppm at 1~atm. It has no NH + OH $\rightarrow$ HNO + H, no N + OH
+$\rightarrow$ NO + H, no NH + NO $\rightarrow$ N$_2$O + H and no NH + O$_2$ $\rightarrow$ NO + OH.
+It bonds 19\% of the fuel nitrogen to oxygen, half the share of the other mechanisms.
+\item Li 2026 \cite{m193_Li_2026} gives its least NO at $\phi_1 = 1.35$, 2,209~ppm at 1~atm. It is the
+only mechanism with NH + H$_2$O $\rightarrow$ HNO + H$_2$, which the file marks as taken from a donor
+mechanism. In the staged reactor at 1~atm this step bonds 45\% of the fuel nitrogen to oxygen, which
+is 88\% of the oxidized nitrogen. Water is abundant in the rich stage, so the step oxidizes nitrogen
+where the other mechanisms reduce it.
+\item Ren 2026 \cite{m277_Ren_2026} gives almost no N$_2$O (0.002~ppm). Its NH + O$_2$ $\rightarrow$
+NO + OH has a negative activation energy of 65~kcal/mol. At 2000~K the rate constant is
+$3\times10^{9}$ times the median of the other mechanisms and exceeds the collision limit. Its NH +
+NO $\rightarrow$ N$_2$O + H is $2\times10^{8}$ times the median and its H + N$_2$O $\rightarrow$ N$_2$
++ OH 680 times. Both rate expressions are in the published file.
+\end{itemize}
+The rest of this paper uses the other 29 mechanisms, which we call the core set.
+
+\subsection{The Markov chain of one mechanism}
+\label{sec:onechain}
+
+\input{../figures/fig_markov_chain_caption.tex}
+
+Figure~\ref{fig:markov_chain} shows the chain of Eqs.~\eqref{eq:P} to \eqref{eq:stage} for the
+mechanism of Stagni et al.\ \cite{m187_Stagni_2025} at $\phi_1 = 1.15$ and 1~atm, drawn with the
+steps of Eq.~\eqref{eq:steps}. Each fuel nitrogen atom goes from NH$_3$ to NH$_2$ to NH. At NH the
+atoms divide. Some form a bond to nitrogen, in N$_2$H$_2$, N$_2$O or N$_2$ directly. Others form a
+bond to oxygen, mainly in NH + OH $\rightarrow$ HNO + H. The atoms that reach the N atom divide again,
+between N + NO $\rightarrow$ N$_2$ + O and N + OH $\rightarrow$ NO + H. In total 43.5\% of the fuel
+nitrogen enters the lower lane, which holds the atoms that have been bonded to oxygen. Most of these
+atoms return to N$_2$. NO reacts with NH, N and NH$_2$, so the nitrogen of NO becomes one of the two
+nitrogen atoms of N$_2$O, N$_2$ or NNH. Only 0.81\% of the fuel nitrogen leaves as NO or NO$_2$, so
+$s = 1.9\%$ in Eq.~\eqref{eq:split}.
+
+The chain also shows a fact that a species budget cannot show. Of the 99.2\% of the fuel nitrogen
+that leaves as N$_2$, 43\% had been bonded to oxygen. In this mechanism NO is not a by-product that
+a small share of the nitrogen ends in. Almost half of the nitrogen passes through NO or HNO, and
+the reactor then destroys almost all of that NO.
+
+\subsection{The mechanisms differ in the surviving share}
+\label{sec:survival}
+
+\input{../figures/fig_oxidation_survival_caption.tex}
+
+Figure~\ref{fig:oxidation_survival} places each mechanism by its two shares from
+Eq.~\eqref{eq:split}. The core set bonds 38.7 to 45.7\% of the fuel nitrogen to oxygen at 1~atm
+and 43.3 to 48.5\% at 20~atm. Of this oxidized nitrogen, 1.32 to 2.29\% survives at 1~atm and 0.40
+to 0.80\% at 20~atm. The surviving share varies over a factor of 1.7 at 1~atm and 2.0 at 20~atm,
+while the oxidized share varies by less than 20\%. In the terms of Eq.~\eqref{eq:variance}, the
+variance of $\ln s$ is 113\% of the variance of $\ln y$ at 1~atm and 93\% at 20~atm. The variance of
+$\ln \fox$ is 16\% and 3\%, and the covariance term is $-29\%$ and $+5\%$. At 1~atm the mechanisms
+that oxidize more nitrogen tend to let less of it survive, which narrows the spread of $y$ a little.
+In every case the spread of $y$ comes from $s$.
+
+The decisions of Eq.~\eqref{eq:decision} show that the mechanisms also agree on how nitrogen is
+oxidized. In the median core mechanism, NH + OH $\rightarrow$ HNO + H gives 48\% of the oxidized
+nitrogen its first bond to oxygen at 1~atm (58\% at 20~atm), and N + OH $\rightarrow$ NO + H gives
+36\% (26\%). The first bond to nitrogen forms mainly in N + NO $\rightarrow$ N$_2$ + O (20\% of the
+fuel nitrogen at 1~atm) and in NH + NO $\rightarrow$ N$_2$O + H (12\%). In the median mechanism, 43\%
+of the N$_2$ that leaves had been bonded to oxygen at 1~atm (38 to 45\% across the core set) and
+46\% at 20~atm.
+
+\subsection{The lean stage makes a third of the NO}
+\label{sec:lean}
+
+Almost all of the oxidation happens in the rich stage, 99.2\% in the median core mechanism at 1~atm
+and 99.7\% at 20~atm. The lean stage nevertheless adds a large part of the NO. A chain of the rich
+stage alone gives the NO that leaves it. The difference from the staged chain is the NO that the
+lean stage adds, 22 to 58\% of the outlet fuel-nitrogen NO at 1~atm (median 37\%) and 13 to 37\% at
+20~atm (median 28\%). This NO comes from the 450 to 1,429~ppm of ammonia that leaves the rich stage
+at 1~atm (260 to 381~ppm at 20~atm). In the lean stage little NH or N is present to reduce NO, so most
+of the nitrogen that the lean stage oxidizes survives. Bedick and Boyette \cite{bedick2025} also
+found that unburnt ammonia from the rich stage is a key source of NO.
+
+\subsection{Which rate constants go with the surviving share}
+\label{sec:correlations}
+
+\begin{table}[t]
+\centering
+\caption{Spearman rank correlation, across the 29 mechanisms of the core set, between the rate
+constant of each step at 2000~K and 1~atm and the two shares of Eq.~\eqref{eq:split}. One
+asterisk marks $p < 0.05$ and two asterisks $p < 0.01$. NH + H$_2$O $\rightarrow$ HNO + H$_2$ is
+left out because only Li 2026 has it.}
+\label{tab:spearman}
+\small
+\input{table_spearman.tex}
+\end{table}
+
+Table~\ref{tab:spearman} compares the shares with 13 rate constants. The surviving share falls as
+the rate constant of NH + NO $\rightarrow$ N$_2$O + H rises ($\rho = -0.55$ at 1~atm and $-0.52$ at
+20~atm, $p < 0.01$). At 20~atm it also falls with NH$_2$ + NO $\rightarrow$ N$_2$ + H$_2$O, N + NO
+$\rightarrow$ N$_2$ + O and H + N$_2$O $\rightarrow$ N$_2$ + OH. All four steps destroy NO or N$_2$O.
+The oxidized share rises with N + OH $\rightarrow$ NO + H ($\rho = +0.56$ at 1~atm) and with NH + H
+$\rightarrow$ N + H$_2$ ($+0.52$), which makes the N atoms that N + OH oxidizes. These correlations
+are across mechanisms that differ in many parameters at once. They point to the steps to examine
+first, but they do not prove that one rate constant causes the spread.
+
+\subsection{Nitrogen from the air}
+\label{sec:air}
+
+The chain counts only the nitrogen of the fuel. A nitrogen mass balance counts all NO and NO$_2$. In
+22 of the 29 core mechanisms the two agree to within 1\%. In the other seven, the nitrogen of the air
+adds 7 to 11\% of the outlet NO$_x$ at 1~atm and 10 to 19\% at 20~atm. None of these seven
+mechanisms has a step without an atom map (Section~\ref{sec:untracked}), so the difference comes
+from their chemistry and not from the chain. In Ren 2026 the air adds 22\% at 1~atm and 43\% at
+20~atm. We have not identified the reactions. A chain that starts from the N$_2$ of the air would
+identify them in the same way as Eq.~\eqref{eq:decision}.
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+The 29 mechanisms of the core set agree on the shape of the staging curve and on the best rich
+equivalence ratio. A designer who chooses $\phi_1$ with any of them makes nearly the same choice.
+They disagree by a factor of 1.6 to 2.0 on the NO at that choice. The decomposition of
+Eq.~\eqref{eq:split} locates the disagreement. All core mechanisms bond 39 to 49\% of the fuel
+nitrogen to oxygen, and they do it through the same two steps, NH + OH $\rightarrow$ HNO + H and N +
+OH $\rightarrow$ NO + H. They differ in how much of that oxidized nitrogen the reactor reduces back
+to N$_2$. The steps that correlate with the surviving share all reduce NO or N$_2$O
+(Table~\ref{tab:spearman}). Mechanism development and new experiments for staged ammonia combustion
+should therefore concentrate on the reactions that destroy NO in rich ammonia mixtures, among them
+the branching of NH + NO and NH$_2$ + NO and the rates of N + NO and H + N$_2$O. Measurements in which
+NO is added to rich ammonia mixtures test the surviving share directly. Measurements of NO formed
+from undoped ammonia test only the product $y$ of Eq.~\eqref{eq:split}, so they cannot separate a
+mechanism that oxidizes too much nitrogen from one that destroys too little NO.
+
+The bond history is what makes this split possible. Element flux analysis
+\cite{revel1994,grcar2006} gives the flux from NO to N$_2$, but not the share of the N$_2$ whose
+atoms were once in NO. The sum over histories representation \cite{bai2015,bai2019} can answer that
+question, but it must enumerate and sum the pathways that pass through an oxidized species. The atom
+tracking of Laurent et al.\ \cite{laurent2016} resolves positions in molecules, as the present chain
+does, but it labels atoms at chosen times rather than by their history. Here the history is part of
+the state, so one linear solve per reactor gives the answer for all histories at once. The same
+construction works for any element and any series of steady reactors. A reactor network with
+recirculation needs the transitions of all reactors in one matrix, which Eqs.~\eqref{eq:visits} and
+\eqref{eq:absorb} still solve. Other histories are possible, for example whether an atom has ever
+been in N$_2$O.
+
+The study has limits. Each stage is an ideal adiabatic stirred reactor, the air mixes at once, and no
+heat is lost between the stages. Bedick and Boyette \cite{bedick2025} show that heat loss and finite
+mixing raise the NO of reactor networks, so a real combustor can give higher values. The residence
+times are fixed at 50 and 10~ms. The chain needs an atom map for each reaction, so a species without
+a structure reduces the detail of the history. It also follows only the nitrogen of the fuel, which
+misses up to 19\% of the NO$_x$ in seven mechanisms. The rank correlations do not separate the effect
+of one rate constant from the others. A sensitivity analysis of the surviving share with respect to
+each rate constant, in each mechanism, would do that, and the chain makes this analysis cheap,
+because only the linear solves of Eqs.~\eqref{eq:visits} and \eqref{eq:absorb} change when the rates
+of the reactor solution are known.
+
+% =====================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+
+We ran a rich-lean staged stirred-reactor model with 32 recent ammonia mechanisms and followed each
+fuel nitrogen atom through the reactions as an absorbing Markov chain with a bond history.
+
+For 29 mechanisms the rich-stage equivalence ratio that gives the least NO is 1.10 to 1.20 at 1~atm
+and 1.10 or 1.15 at 20~atm, so the choice of mechanism does not change this design choice. The
+outlet NO at that equivalence ratio varies by a factor of 1.6 at 1~atm and 2.0 at 20~atm.
+
+The NO yield of the fuel nitrogen is exactly the share of fuel nitrogen that is ever bonded to oxygen
+times the share of that nitrogen which survives as NO. The mechanisms agree on the first share, about
+39 to 48\%, and differ in the second, 1.3 to 2.3\% at 1~atm and 0.4 to 0.8\% at 20~atm. The spread of
+the surviving share accounts for the spread of the NO yield.
+
+Most fuel nitrogen that is oxidized is reduced again. In the median mechanism 43\% of the N$_2$ that
+leaves had been bonded to oxygen. The lean stage does less than 1\% of the oxidation and makes 28 to
+37\% of the NO.
+
+Three mechanisms behave differently, each because of a missing reaction class or one unusual rate
+expression. In seven others the nitrogen of the air adds 7 to 19\% of the NO$_x$.
+
+\section*{Data availability}
+The reactor model, the atom chain and the scripts that produce every number, figure and table of
+this paper are in the rxnsolve repository, in \texttt{benchmarks/ammonia\_staging}. The mechanisms
+are those published with the papers of Table~\ref{tab:mechanisms}.
+
+% \section*{Use of large language models}
+% \todo{To be written by the authors.}
+
+\appendix
+\section{Mechanisms}
+\label{sec:appendix}
+
+\begin{table}[h]
+\centering
+\caption{The 32 mechanisms, their scope, number of species (Sp.) and reactions (Reac.), the rich
+equivalence ratio that gives each mechanism its least outlet NO with that NO, and the two shares of
+Eq.~\eqref{eq:split}. The shares are at $\phi_1 = 1.15$ (1~atm) and $\phi_1 = 1.10$ (20~atm), the
+best $\phi_1$ of most mechanisms. A dagger marks the three mechanisms of
+Section~\ref{sec:outliers}.}
+\label{tab:mechanisms}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\input{table_mechanisms.tex}
+\end{table}
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+
+\end{document}

@@ -46,6 +46,54 @@ class TestBonds(unittest.TestCase):
         self.assertEqual(PW.default_bonds(st, ["NH3"], ["N"]), ["H-N", "N-N"])
 
 
+class _Rx:
+    def __init__(self, reactants, products):
+        self.reactants, self.products = reactants, products
+
+
+class _Gas:
+    """The parts of a Cantera Solution that solve_reactions uses."""
+
+    def __init__(self, reactions, structures):
+        self.reactions, self.structures = reactions, structures
+        self.n_reactions = len(reactions)
+
+    def reaction(self, i):
+        return self.reactions[i]
+
+    def n_atoms(self, name, element):
+        return self.structures[name].formula().get(element, 0)
+
+
+class TestAtomHistory(unittest.TestCase):
+    def test_first_bond_and_oxygen_flag(self):
+        hno, nh2, n2o = parse_smiles("N=O"), parse_smiles("[NH2]"), parse_smiles("[N-]=[N+]=O")
+        self.assertEqual(PW._update_history("", False, hno, 0), ("O", True))
+        self.assertEqual(PW._update_history("", False, nh2, 0), ("", False))
+        self.assertEqual(PW._update_history("", False, n2o, 0), ("N", False))      # terminal N
+        self.assertEqual(PW._update_history("N", False, n2o, 1), ("N", True))      # central N
+        self.assertEqual(PW._update_history("O", True, n2o, 0), ("O", True))       # history is kept
+
+    def test_nh_plus_no_puts_each_nitrogen_in_its_place(self):
+        st = {"NH": parse_smiles("[NH]"), "NO": parse_smiles("[N]=O"),
+              "N2O": parse_smiles("[N-]=[N+]=O"), "H": parse_smiles("[H]")}
+        gas = _Gas([_Rx({"NH": 1, "NO": 1}, {"N2O": 1, "H": 1}), _Rx({"NH": 1}, {"NH": 1})], st)
+        solved = PW.solve_reactions(gas, st, elements=["N"])
+        self.assertEqual(solved[0]["r"], ["NH", "NO"])
+        n2o = st["N2O"]
+        # the N of NH becomes the terminal N (bonded only to N); the N of NO keeps its O
+        pk, pa = solved[0]["map"][(0, 0)]
+        self.assertEqual((solved[0]["p"][pk], PW._heavy_neighbors(n2o, pa)), ("N2O", {"N"}))
+        pk, pa = solved[0]["map"][(1, 0)]
+        self.assertEqual((solved[0]["p"][pk], PW._heavy_neighbors(n2o, pa)), ("N2O", {"N", "O"}))
+
+    def test_reactions_without_the_element_are_not_solved(self):
+        st = {"H2": parse_smiles("[H][H]"), "H": parse_smiles("[H]")}
+        gas = _Gas([_Rx({"H2": 1}, {"H": 2})], st)
+        self.assertEqual(PW.solve_reactions(gas, st, elements=["N"]), [None])
+        self.assertIsNotNone(PW.solve_reactions(gas, st)[0])
+
+
 @unittest.skipUnless(HAVE_CANTERA, "Cantera is not installed")
 class TestStirredReactor(unittest.TestCase):
     @classmethod
@@ -72,6 +120,17 @@ class TestStirredReactor(unittest.TestCase):
         self.assertLessEqual(sum(f for f, _ in made), 1.0 + 1e-9)
         self.assertTrue(d["bonds"]["N-O"]["formed"])
         self.assertTrue(d["bonds"]["N-N"]["formed"])
+
+    def test_atom_histories_agree_with_the_mass_balance(self):
+        d = self.res["details"][0]
+        a, fate = d["atoms"]["N"], d["fate"]["N"]
+        self.assertAlmostEqual(sum(a["fate"].values()), 1.0, places=6)
+        for name in ("N2", "NO"):
+            self.assertAlmostEqual(a["fate"][name], fate[name], delta=2e-3)
+        self.assertLessEqual(a["to_NO"], a["oxidized"])
+        self.assertAlmostEqual(a["survival"], a["to_NO"] / a["oxidized"])
+        self.assertLessEqual(sum(x["share"] for x in a["decisions"]), 1.0 + 1e-9)
+        self.assertEqual(a["stages"], ["reactor"])
 
     def test_sensitivity_runs_on_the_most_active_reactions(self):
         s = self.res["sensitivity"]
@@ -113,6 +172,16 @@ class TestStagedReactor(unittest.TestCase):
         f_nh3 = d["mixed"]["fuel_ppm"]["NH3"] / d["rich"]["fuel_ppm"]["NH3"]
         self.assertLess(f_no, 1.0)
         self.assertAlmostEqual(f_no, f_nh3, places=6)
+
+    def test_atom_histories_follow_both_stages(self):
+        d = self.res["details"][0]
+        a = d["atoms"]["N"]
+        self.assertEqual(a["stages"], ["rich", "lean"])
+        self.assertAlmostEqual(sum(a["fate"].values()), 1.0, places=6)
+        for name in ("N2", "NO"):
+            self.assertAlmostEqual(a["fate"][name], d["fate"]["N"][name], delta=2e-3)
+        self.assertAlmostEqual(sum(a["decided_in"].values()), 1.0 - a["history"].get(
+            "never bonded to a heavy atom", 0.0), places=6)
 
     def test_fuel_nitrogen_is_conserved_through_both_stages(self):
         d = self.res["details"][0]

@@ -1,0 +1,22 @@
+% Written by fig_markov_chain.py from data/markov_chain.json. Do not edit the numbers by hand.
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{fig_markov_chain.pdf}
+\caption{The Markov chain of the fuel nitrogen atoms in the staged reactor, for the mechanism of
+Stagni et al.\ (rich $\phi$ 1.15 and 50~ms, then air to $\phi$
+0.5 and 10~ms, 1~atm, inlet 600~K). A
+state of the chain is a nitrogen atom at one position in one species, together with its bond history.
+Here the states are collected by species and by whether the atom has ever been bonded to oxygen (upper
+and lower lane). Each number is the expected number of steps along the arrow per 100 fuel nitrogen atoms,
+summed over both stages; arrows below 1 are not drawn. The boxes on the right are
+the absorbing states, the outflow of the lean stage; the NO$_x$ box counts NO and NO$_2$. Of the fuel
+nitrogen, 43.5\% crosses into the lower lane, mostly from NH to HNO (19.3, by
+NH + OH $\rightarrow$ HNO + H) and from N to NO (16.4, by N + OH $\rightarrow$ NO + H). Most
+of it returns to N$_2$, directly from NO (26.7, mostly by N + NO $\rightarrow$ N$_2$ + O),
+through N$_2$O and through NNH. Only 0.81\% leaves as NO or NO$_2$, which is
+1.9\% of the oxidized nitrogen. 56.5\% of the fuel nitrogen leaves as N$_2$
+without ever being bonded to oxygen, and 42.7\% leaves as N$_2$ after being bonded to
+oxygen. The arrows that are not drawn carry 0.9\% of the fuel nitrogen into
+the lower lane.}
+\label{fig:markov_chain}
+\end{figure}

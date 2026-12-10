@@ -24,7 +24,7 @@ Pure Python 3.9+, standard library only. No RDKit, no RMG, no cluster.
 | Drawing / report   | `draw.py`, `report.py`     | SVG Lewis structures (lone-pair and radical dots, charges) and atom-mapped mechanisms with curly arrows; a static report site with one evidence page per species                                        |
 | Web app            | `webapp.py`, `pipeline.py` | connect RMG-models, pick a mechanism, run identify/audit, browse the reports                                                                                                                            |
 | Candidate channels | `predict.py`, `barriers.py`  | from reactants alone, every elementary channel (bonds broken and formed, products) with what the corpus of mechanisms knows about it (the exact rate at 1000 K, a barrier-rule estimate, or no precedent). Not a mechanism generator |
-| Pathways           | `pathways.py`                | for a mechanism, a fuel and a target species, the reactions that make and destroy it in a stirred reactor or a rich-then-lean pair of them, where the fuel's atoms end up, which steps form and break each bond type, and what the target is sensitive to (needs Cantera) |
+| Pathways           | `pathways.py`                | for a mechanism, a fuel and a target species, the reactions that make and destroy it in a stirred reactor or a rich-then-lean pair of them, where the fuel's atoms end up and through which bonds, which steps form and break each bond type, and what the target is sensitive to (needs Cantera) |
 
 ## Electron spin (singlet, doublet, triplet, ...)
 
@@ -421,6 +421,55 @@ NO that the lean stage adds. The lean stage's residence time matters less. From
 NO changes by 13% at most (NH + NO → N₂O + H), so the staging conditions decide NO
 more than any one reaction does.
 
+### Where each fuel atom goes (atom histories)
+
+The fate in item 3 is a mass balance. It says how much fuel nitrogen leaves as NO,
+but not which atoms of the N₂ were once in NO. The breakdown also follows single
+fuel atoms. An atom's state is the species it is in, its position in that species,
+the element it first bonded to other than hydrogen, and whether it has ever been
+bonded to oxygen. In the stirred reactor an atom leaves its species by outflow
+(rate 1/τ) or by a reaction that consumes the species (net rate divided by the
+species concentration). The reaction's atom map gives the atom's next species and
+position. These steps form an absorbing Markov chain, and the chain gives the share
+of fuel atoms in each history and the step where each atom first bonds to N, O or
+C. With `--lean`, the atoms that leave the rich stage start the lean stage's chain.
+
+```
+  FUEL N ATOMS through both stages: 43.5% are bonded to O at some point; 0.81% leave as NO or NO2 (1.9% of the oxidized), 99.2% as N2 (43.1% of that N2 had been bonded to O)
+    first bonded to N 56.5%,  first bonded to O 43.5%
+    first bond made in the rich, to N 56.4%,  rich, to O 43.3%,  lean, to O 0.3%
+    where a N atom first bonds to an atom other than H (share of fuel N; where those atoms end)
+      rich     21.7%  to N  N + NO <=> N2 + O                  then NO 0.0%, N2 100.0%
+      rich     18.9%  to O  NH + OH <=> H + HNO                then NO 1.3%, N2 98.7%
+      rich     15.8%  to O  N + OH <=> H + NO                  then NO 1.3%, N2 98.7%
+      rich     11.4%  to N  NH + NO <=> H + N2O                then NO 0.0%, N2 100.0%
+```
+
+This is the Stagni mechanism with a rich stage at φ 1.15 and 50 ms, then air to
+φ 0.5 and a lean stage of 10 ms, at 1 atm. The NO yield is the product of two
+shares. The first is the share of fuel nitrogen that is ever bonded to oxygen
+(43.5%). The second is the share of that nitrogen which leaves as NO or NO₂ (1.9%).
+So most of the N₂ that leaves the reactor went through NO or HNO first. The chain
+agrees with the mass balance of item 3 to within 0.2% of the fuel nitrogen (a
+test checks this). A step whose reaction has no atom map, because a species has
+no structure, moves the atom by its element count and keeps its history. The
+report gives the number of such steps per atom.
+
+### The staged reactor across 32 ammonia mechanisms
+
+`benchmarks/ammonia_staging/` runs the staged reactor (600 K inlet, rich φ 1.0 to
+1.4 for 50 ms, air to φ 0.5, 10 ms) and the atom histories with 32 published
+ammonia mechanisms, one per research group. For 29 of them the best rich φ is
+1.10 to 1.20 at 1 atm and 1.10 at 20 atm. At the best φ their outlet NO spans 725
+to 1,163 ppm at 1 atm and 226 to 444 ppm at 20 atm. The atom histories show where
+that spread comes from. All 29 oxidize 39 to 46% of the fuel nitrogen at 1 atm,
+but 1.3 to 2.3% of the oxidized nitrogen survives as NO. The standard deviation of
+the logarithm of the surviving share is 2.6 times that of the oxidized share at
+1 atm and 5.8 times at 20 atm. The mechanisms differ in how much NO they destroy,
+not in how much they make. The surviving share falls as the rate constant of
+NH + NO → N₂O + H rises (Spearman ρ −0.55 at 1 atm). Three mechanisms fall outside
+the band, and the study's README gives the reaction that puts each one there.
+
 ## Usage
 
 ```bash
@@ -538,5 +587,10 @@ python3 -m unittest discover -s tests -v
   of the NO budget. Its
   sensitivity runs one reactor per perturbed reaction; in a large mechanism only
   the 400 most active reactions are perturbed (`--max-sens`).
+* Atom histories follow an atom only through reactions that the reaction solver
+  can map. A species without a structure breaks the map of each of its reactions.
+  The atom then moves by element count, and its first bond is not recorded in that
+  step. Across the 32 ammonia mechanisms this happens at most 0.23 times per fuel
+  nitrogen atom (Ou 2025) and for most of them never.
 * Output prefixes `doublet`/`quartet` (e.g. `doublet[CH]`) are understood by
   rxnsolve. RMG's importer may only read `singlet`/`triplet`.

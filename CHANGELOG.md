@@ -17,6 +17,28 @@
   and a lean stirred reactor (`--lean-tau`, `--air-t`). Each stage gets its own
   budgets, fuel fate and bond fluxes, and the sensitivities are of the lean
   outlet with the temperature change of both stages.
+- Atom histories in `pathways`. Each fuel atom is followed through the atom map
+  of every reaction as an absorbing Markov chain over (species, position, first
+  heavy-atom bond, ever bonded to O). The report gives the share of fuel atoms
+  ever bonded to O, the share of those that leave as NO or NO2, the share of N2
+  that was once bonded to O, and the steps where atoms first bond to N, O or C,
+  per stage with `--lean`. `solve_reactions(gas, structures, elements)` solves
+  each reaction once and skips those whose reactants lack the given elements.
+  `atom_histories(..., graph=True)` also returns the chain collected by species
+  and by "ever bonded to O": the expected visits of each node, the expected
+  steps along each edge with the reactions that carry them, and the exits.
+- `benchmarks/ammonia_staging/`. The staged reactor and the atom histories for
+  32 published ammonia mechanisms, two figures and the scripts that rebuild
+  them. For 29 mechanisms the best rich equivalence ratio is 1.10 to 1.20, and
+  the spread of outlet NO comes from the share of oxidized nitrogen that
+  survives, not from the share that is oxidized.
+- Markov chain figure and draft manuscript in `benchmarks/ammonia_staging/`.
+  `chain_graph.py` writes the chain of one mechanism (Stagni 2025, 1 atm,
+  rich phi 1.15) and `fig_markov_chain.py` draws it. `manuscript_numbers.py`
+  writes every number the text quotes and the two tables. `manuscript/` holds
+  the LaTeX draft (elsarticle) and its references. `atoms_batch.py` also
+  records the NOx share from the nitrogen mass balance, which includes the
+  nitrogen of the air.
 - Name table: H2NO, HONO2 and HNNO (also cHNNO and tHNNO).
 - Forward prediction (`predict.py`, `python -m rxnsolve predict`). From reactants
   alone it lists every elementary channel of at most 1 (or 2) bonds broken and
