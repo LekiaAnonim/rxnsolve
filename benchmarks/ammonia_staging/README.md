@@ -69,11 +69,77 @@ Run each script with the Python that has Cantera (`pyteck310`), from this folder
 ```
 
 ```bash
+/opt/anaconda3/envs/pyteck310/bin/python sweep_batch.py scan data/sweep_scan.json
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python sweep_batch.py atoms data/sweep_atoms.json
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python key_rates_T.py data/key_rates_T.json
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python repair_check.py data/repair_check.json
+```
+
+```bash
 /opt/anaconda3/envs/pyteck310/bin/python manuscript_numbers.py data/manuscript_numbers.json
 ```
 
-The draft manuscript is `manuscript/main.tex`. Build it in `manuscript/` with
-`latexmk -pdf main.tex`. `manuscript/fetch_bib.py` rebuilds `refs.bib` from
+The supplementary material needs the steps above and then these. The five extra chains are
+Gong 2026, Liao 2024, Li 2026 and Ren 2026 at 1 atm and rich φ 1.15, and Stagni 2025 at
+20 atm and rich φ 1.10; build each one with its folder, pressure and φ in the same way.
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python chain_graph.py data/chains/markov_chain_271_Gong_2026_1atm.json 271_Gong_2026 1 1.15
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python fig_markov_chain.py data/chains/markov_chain_271_Gong_2026_1atm.json figS_chain_271_Gong_2026_1atm
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_species.py outlet
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_species.py rich
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_sweep.py pressure
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_sweep.py robustness
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_rates.py no
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_rates.py other
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_rate_scatter.py survival
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python figS_rate_scatter.py oxidized
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python supplement_tables.py
+```
+
+The draft manuscript is `manuscript/main.tex` and its supplementary material is
+`manuscript/supplementary.tex`. Each refers to labels of the other through `xr-hyper`, so build
+them in `manuscript/` in turn: `latexmk -pdf main.tex`, then `latexmk -pdf supplementary.tex`,
+then `latexmk -pdf main.tex` again. `manuscript/fetch_bib.py` rebuilds `refs.bib` from
 Crossref; it needs network access.
 
 | script | writes | what it does |
@@ -87,7 +153,16 @@ Crossref; it needs network access.
 | `fig_formation_destruction.py` | `figures/fig_formation_destruction{,_20atm}.{pdf,png}` and `_caption.tex` | for all 32 mechanisms at 1 or 20 atm (the argument), the oxidized share split by the radical that reacts in the oxidizing step, and the oxidized atoms that leave bonded to nitrogen per oxidized atom that leaves as NO, split by the radical that reacts in the step that made that N–N bond |
 | `chain_graph.py` | `data/markov_chain.json` | the atom chain of one mechanism (default Stagni 2025, 1 atm, rich φ 1.15), collapsed to species and "ever bonded to O", with the steps per fuel atom along each edge |
 | `fig_markov_chain.py` | `figures/fig_markov_chain.{pdf,png}` and `_caption.tex` | the chain drawn as boxes and arrows, arrow width and number proportional to the steps per 100 fuel nitrogen atoms |
-| `manuscript_numbers.py` | `data/manuscript_numbers.json`, `manuscript/table_*.tex` | every number the manuscript quotes, and its two tables |
+| `sweep_batch.py` | `data/sweep_scan.json`, `data/sweep_atoms.json` | the staged scan and the chain of all 32 mechanisms in 22 settings: 1, 2, 5, 10, 20 and 40 atm, and at 1 and 20 atm one change at a time (rich or lean residence time, inlet temperature, lean φ); `atoms` solves the chain at the best rich φ of most core mechanisms of each setting (about 10 minutes for `scan`, 2 minutes for `atoms`, 8 workers) |
+| `key_rates_T.py` | `data/key_rates_T.json` | the rate constants of `key_rates.py` from 1000 to 2500 K in steps of 100 K |
+| `repair_check.py` | `data/repair_check.json` | compares each repaired file in `cantera_yaml/` with the published files: species, every number of every reaction and NASA polynomial, every published rate expression, and reactions with the photon symbol HV (about 20 seconds) |
+| `manuscript_numbers.py` | `data/manuscript_numbers.json`, `manuscript/table_*.tex` | every number the manuscript quotes, and its two tables; also the Holm-corrected p of each rank correlation and the summary of the sweeps |
+| `figS_species.py` | `figures/figS_outlet_species`, `figures/figS_rich_stage` | Figs. S1 and S2: outlet N2O, NH3 and NO2 (`outlet`), and NO and NH3 leaving the rich stage (`rich`), against rich φ |
+| `figS_sweep.py` | `figures/figS_pressure`, `figures/figS_robustness` | Figs. S3 and S4: NO, the two shares and the ratio of their spreads from 1 to 40 atm (`pressure`), and the two shares and the variance share of ln s for each one-at-a-time setting (`robustness`) |
+| `fig_markov_chain.py IN OUT` | `figures/figS_chain_*` | Figs. S5 to S9: the chain of `IN` drawn as in Fig. 3, with a caption written for the supplementary material |
+| `figS_rates.py` | `figures/figS_rates_no`, `figures/figS_rates_other` | Figs. S10 and S11: rate constants against temperature, band and median of the core, outliers drawn separately, and the branching of NH + NO and NH2 + NO |
+| `figS_rate_scatter.py` | `figures/figS_scatter_survival`, `figures/figS_scatter_oxidized` | Figs. S12 and S13: the rank correlations with p < 0.05 as scatter plots of the share against k divided by the core median |
+| `supplement_tables.py` | `manuscript/tableS_*.tex`, `manuscript/supplementary_data/*.csv` | Tables S1 to S5 (source of each mechanism, atom-map coverage, chain results at 1 and 20 atm, rank correlations with Holm-corrected p) and Data S1 and S2 (every scan case, and the chain results of each mechanism); reads `data/manuscript_numbers.json` |
 | `manuscript/fetch_bib.py` | `manuscript/refs.bib` | the references, from Crossref by DOI |
 | `figure_colours.py` | | one colour, line style and marker for each outlier, the colours of the two atom lanes, and the colour and hatch of each radical, shared by all figures |
 | `naming.py` | | the mechanism labels (Wang 2026a to 2026e, Liu 2026a to 2026c), the step names, and the radical (NH, N or NH₂) that reacts in a step, shared by the figure scripts and `manuscript_numbers.py` |
@@ -128,7 +203,19 @@ rises with NH + NO → N₂ + OH (+0.43), and at 20 atm it falls with N + NO →
 (−0.38). The oxidized share rises with N + OH → NO + H (+0.54 at 1 atm) and
 NH + H → N + H₂ (+0.54), and falls with NH + O₂ → HNO + O (−0.44 at 1 atm, −0.66
 at 20 atm). These are rank correlations across mechanisms, not proof that one rate
-causes the spread. `manuscript_numbers.py` computes them.
+causes the spread. `manuscript_numbers.py` computes them. After a Holm correction
+for all 52 correlations, three stay below p = 0.05: NH + NO → N₂O + H with the
+surviving share at 1 and 20 atm, and NH + O₂ → HNO + O with the oxidized share at
+20 atm. For NH + NO → N₂ + OH and NH + H → N + H₂, 26 and 24 of the 29 mechanisms
+use a rate constant within 10% of the median, so those two correlations rest on
+few mechanisms.
+
+The sweeps repeat the analysis from 1 to 40 atm and with one setting changed at a
+time. In all 22 settings the variance of ln s is 101 to 177% of the variance of
+ln y, and the share of ln f_ox is 1 to 28%. The ratio of their standard deviations
+rises from 3.1 at 1 atm to 10.8 at 20 atm and 8.3 at 40 atm. The air adds at most
+0.04% of the NOx of the core mechanisms at any pressure of the base case, and at
+most 4.4% in any setting (lean φ 0.7 at 20 atm).
 
 The chain of the fuel nitrogen and a second chain for the N₂ of the air together
 give the NO and NO₂ of a nitrogen mass balance of the reactor to within 4 × 10⁻⁷
@@ -168,4 +255,9 @@ chain gains the same amount. In Ren 2026 the loss is 22% at 1 atm and 7% at
   without a structure breaks the map of its reactions, and the atom then moves by
   element count. This happens at most 0.23 times per fuel nitrogen atom (Ou 2025),
   and for most mechanisms never.
-* All mechanisms are used as published. No rate was corrected.
+* Nine mechanisms use a repaired file from `cantera_yaml/`. `repair_check.py` compares each one with
+  the published files. The species are the same. Every number in a repaired file appears in the
+  published files, and every published rate expression appears in the repaired file, except one
+  duplicate PLOG expression for HCCO + OH → CH₂ + CO₂ in Wang 2026b, which is negative at low
+  temperature. Guo 2027 and Wang 2026c lose the photon symbol HV in the light emission of OH* and
+  CH*. No nitrogen reaction changes, and no rate was corrected.

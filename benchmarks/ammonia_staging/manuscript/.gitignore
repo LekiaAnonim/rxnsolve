@@ -1,4 +1,4 @@
-# LaTeX build files; main.pdf is kept
+# LaTeX build files; main.pdf and supplementary.pdf are kept
 *.aux
 *.bbl
 *.blg
@@ -7,3 +7,4 @@
 *.log
 *.out
 *.spl
+*.toc

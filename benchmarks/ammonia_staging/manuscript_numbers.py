@@ -1,9 +1,10 @@
 """Every number that the manuscript quotes, computed from the data files.
 
 Usage: python manuscript_numbers.py data/manuscript_numbers.json
-Reads data/staged_scan.json, data/atoms.json and data/key_rates.json, and the mechanism index for
-author names. Also writes manuscript/table_mechanisms.tex and manuscript/table_spearman.tex. "Core" means the 29
-mechanisms that are not drawn separately in the figures (figure_colours.OUTLIERS).
+Reads data/staged_scan.json, data/atoms.json, data/key_rates.json, data/sweep_atoms.json and
+data/repair_check.json, and the mechanism index for author names. Also writes
+manuscript/table_mechanisms.tex and manuscript/table_spearman.tex. "Core" means the 29 mechanisms that
+are not drawn separately in the figures (figure_colours.OUTLIERS).
 """
 import json
 import math
@@ -20,6 +21,7 @@ HERE = pathlib.Path(__file__).parent
 SCAN = json.load(open(HERE / "data" / "staged_scan.json"))
 ATOMS = json.load(open(HERE / "data" / "atoms.json"))
 RATES = json.load(open(HERE / "data" / "key_rates.json"))
+SWEEP = json.load(open(HERE / "data" / "sweep_atoms.json"))
 PRESSURES = (1.0, 20.0)
 
 
@@ -205,11 +207,57 @@ def main():
             if len(fs) < 20:
                 continue
             k = [RATES[f][step] for f in fs]
+            med = statistics.median(k)
+            near = sum(1 for v in k if 1 / 1.1 <= v / med <= 1.1)        # within 10% of the core median
+            distinct = len({float(f"{v:.4g}") for v in k})              # different values, to 4 figures
             for target in ("survival", "oxidized"):
                 rho, pv = spearmanr(k, [rows[f][target] for f in fs])
-                res.append({"step": step, "target": target, "rho": float(rho), "p": float(pv), "n": len(fs)})
+                res.append({"step": step, "target": target, "rho": float(rho), "p": float(pv), "n": len(fs),
+                            "near_median": near, "distinct_values": distinct})
         corr[str(p)] = sorted(res, key=lambda d: d["p"])
+    # Holm step-down correction over every pair of the Spearman table (both targets, both pressures)
+    pairs = sorted((d for v in corr.values() for d in v), key=lambda d: d["p"])
+    run = 0.0
+    for rank, d in enumerate(pairs):
+        run = max(run, min(1.0, (len(pairs) - rank) * d["p"]))
+        d["p_holm"] = run
+    sig = [dict(d, p_atm=float(p)) for p, v in corr.items() for d in v if d["p"] < 0.05]
     out["spearman"] = corr
+    out["spearman_summary"] = {
+        "n_pairs": len(pairs), "n_below_005": len(sig),
+        "n_below_005_holm": sum(1 for d in pairs if d["p_holm"] < 0.05),
+        "below_005_holm": sorted(([d["step"], d["target"], float(p), d["p"], d["p_holm"]] for p, v in corr.items()
+                                  for d in v if d["p_holm"] < 0.05), key=lambda t: t[3]),
+        "near_median_two_thirds": sorted([d["step"], d["target"], d["p_atm"], d["near_median"], d["n"]] for d in sig
+                                         if d["near_median"] >= 2 * d["n"] / 3),
+        "distinct_values": rng([d["distinct_values"] for d in corr["1.0"]]),
+    }
+
+    # the pressure and robustness sweeps (data/sweep_atoms.json): the share of Var(ln y) that each factor carries
+    sweep = {}
+    for x in SWEEP:
+        sweep.setdefault(x["setting"], []).append(x)
+    shares = {}
+    for name, xs in sweep.items():
+        xs = [x for x in xs if x["folder"] not in OUTLIERS]
+        assert len(xs) == out["n_core"] and all(x["burning"] for x in xs), name
+        lf, ls, ly = ([math.log(x[k]) for x in xs] for k in ("oxidized", "survival", "to_NO"))
+        vy = statistics.pvariance(ly)
+        shares[name] = {"phi": xs[0]["phi"], "share_s": statistics.pvariance(ls) / vy,
+                        "share_f": statistics.pvariance(lf) / vy,
+                        "sd_ratio": statistics.pstdev(ls) / statistics.pstdev(lf),
+                        "air_max": max(1 - x["to_NO"] / x["NOx_share_mass_balance"] for x in xs),
+                        "survival": rng([x["survival"] for x in xs]), "oxidized": rng([x["oxidized"] for x in xs])}
+    base = {n: v for n, v in shares.items() if n.startswith("base ")}
+    out["sweep"] = {
+        "n_settings": len(shares), "settings": shares,
+        "share_s": rng([v["share_s"] for v in shares.values()]),
+        "share_f": rng([v["share_f"] for v in shares.values()]),
+        "sd_ratio": rng([v["sd_ratio"] for v in shares.values()]),
+        "air_max_all": max(v["air_max"] for v in shares.values()),
+        "air_max_base": max(v["air_max"] for v in base.values()),
+        "pressures": sorted(float(n.split()[1]) for n in base),
+    }
 
     # the three outliers: rate constants against the core median (2000 K, 1 atm)
     ratio = {}
@@ -228,6 +276,24 @@ def main():
         a = c["atoms"]
         sh = sum(d["share"] for d in a["oxidations"] if canon(d["reaction"]) == key)
         out["li_nh_h2o"][str(c["p"])] = {"share_of_fuel_N": sh, "share_of_oxidized": sh / a["oxidized"]}
+    # the repaired mechanism files (data/repair_check.json, written by repair_check.py)
+    rep = json.load(open(HERE / "data" / "repair_check.json"))
+    labels = mechanism_labels([r["folder"] for r in SCAN])
+    removed = {}
+    for r in rep:
+        for m in r["published_expressions_not_in_repaired"]:
+            removed.setdefault((r["folder"], m["equation"]), []).append(m)
+    out["repairs"] = {
+        "n_repaired": len(rep), "repaired": [labels[r["folder"]] for r in rep],
+        "species_same_all": all(r["species_same"] for r in rep),
+        "numbers_not_published": sum(len(r["reactions_with_numbers_not_published"])
+                                     + len(r["species_with_thermo_not_published"]) for r in rep),
+        "removed_reactions": [{"mechanism": labels[f], "folder": f, "equation": eq,
+                               "expressions": [m["expression"] for m in ms],
+                               "contains_N": any(m["contains_N"] for m in ms)} for (f, eq), ms in removed.items()],
+        "photon_reactions": {labels[r["folder"]]: r["photon_reactions"] for r in rep if r["photon_reactions"]},
+        "author_github": [labels[r["folder"]] for r in SCAN if r["source"] == "CRECK GitHub"],
+    }
     json.dump(out, open(sys.argv[1], "w"), indent=1, default=float)
     write_tables(corr)
 

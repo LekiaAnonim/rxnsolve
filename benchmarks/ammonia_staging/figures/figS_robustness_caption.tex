@@ -1,0 +1,17 @@
+% Written by figS_sweep.py from data/sweep_scan.json and data/sweep_atoms.json. Do not edit the numbers by hand.
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{figS_robustness.pdf}
+\caption{The decomposition of Eq.~\eqref{eq:split} when one setting of the staged reactor is changed from the base
+case (rich stage 50~ms, lean stage 10~ms, inlet 600~K, overall $\phi$ 0.5), at 1~atm (filled markers, solid lines) and
+20~atm (open markers, dashed lines). For each setting the rich $\phi$ is the one where most core mechanisms give the
+least NO in a scan of $\phi$ 1.0 to 1.4 (right column, 1~atm above 20~atm). Each line spans the 29 core mechanisms and
+its marker is their median. The right panel is the share of the variance of $\ln y$ across the core mechanisms that
+$\ln s$ carries (Eq.~\eqref{eq:variance}); the dotted line marks 100\%. It is 101 to 177\% in every
+case, and the share of $\ln f_\mathrm{ox}$ is 1 to 28\%. The nitrogen of the air adds at
+most 4.4\% of the NO and NO$_2$ of a core mechanism (overall $\phi$ 0.7, 20~atm).
+With an inlet of 300~K at 20~atm, 5 cases of the scan do not burn in the rich stage
+(Martinsen~2027 at rich $\phi$ 1.25 to 1.4 and Wang~2026c at rich $\phi$ 1.4);
+the best $\phi$ of that setting is 1.05, where all mechanisms burn.}
+\label{fig:S_robustness}
+\end{figure}

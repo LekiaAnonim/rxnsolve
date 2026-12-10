@@ -1,0 +1,228 @@
+% Supplementary material of main.tex. The figure captions and the tables are written by scripts from
+% the data files of this folder (see the README of the study); do not edit their numbers by hand.
+% References to the main text resolve through xr-hyper, which reads main.aux: compile main.tex,
+% then this file, then main.tex again.
+\documentclass[12pt]{article}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array}
+\usepackage{microtype}
+\setlength{\emergencystretch}{2em}
+\usepackage{xcolor}
+\usepackage[section]{placeins}
+\usepackage{xr-hyper}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\externaldocument{main}
+\graphicspath{{../figures/}}
+
+% let a tall figure share its page with the text of its section
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.85}
+\makeatletter\renewcommand{\fps@figure}{htbp}\makeatother
+
+\newcommand{\fox}{f_\mathrm{ox}}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\title{Supplementary material for\\[4pt] \large Ammonia mechanisms disagree on the NO of rich-lean
+combustion because they predict different NO destruction, not different NO formation}
+\author{Lekia Prosper\\ \normalsize Northeastern University, Boston, MA, USA}
+\date{}
+
+\begin{document}
+\maketitle
+
+This document holds the supplementary figures, tables and data files of the paper. Numbers of
+figures, tables, equations and sections without the letter S refer to the main text. Every number
+in the captions and tables is written by a script from the data files of the study.
+
+\tableofcontents
+\clearpage
+
+% =====================================================================
+\section{The mechanisms}
+\label{sec:S_mechanisms}
+
+Table~\ref{tab:S_provenance} gives the paper of each mechanism, the rule by which it was selected
+(Section~\ref{sec:mechanisms}) and the file that the simulations used. Table~\ref{tab:S_coverage}
+gives the coverage of the atom maps (Section~\ref{sec:maps}) and the size of each chain.
+
+\begin{table}[!htbp]
+\centering
+\caption{Source of each mechanism. ``Latest of lab'' marks the latest mechanism of a research
+group, and ``single paper'' the carbon-free mechanism of a group with one paper. The last column
+gives the file that the simulations used. When the published file did not load in Cantera 3.2 or its
+thermochemistry file was not found automatically, a repaired file was used, and the column gives the
+reason. Section~\ref{sec:mechanisms} states how the repaired files differ from the published files.
+A dagger marks the three mechanisms of Section~\ref{sec:outliers}.}
+\label{tab:S_provenance}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\input{tableS_provenance.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Coverage of the atom maps and size of the chains. Sp.\ is the number of species. ``N
+species'' counts the species that contain nitrogen and, of these, the species without a structure.
+``N reactions'' counts the reactions that contain nitrogen and, of these, the reactions without an
+atom map. ``Untracked steps'' is the expected number of steps per fuel nitrogen atom through
+reactions without an atom map (Section~\ref{sec:untracked}); values below 0.0005 are written as 0.
+``Chain states'' is the number of states of the fuel-nitrogen chain. The chains are at
+$\phi_1 = 1.15$ (1~atm) and $\phi_1 = 1.10$ (20~atm). A dagger marks the three mechanisms of
+Section~\ref{sec:outliers}.}
+\label{tab:S_coverage}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\input{tableS_coverage.tex}
+\end{table}
+
+% =====================================================================
+\section{Species of the staged reactor}
+\label{sec:S_species}
+
+Figure~\ref{fig:S_outlet_species} shows the outlet N$_2$O, NH$_3$ and NO$_2$ of the scan of
+Fig.~\ref{fig:staging_optimum}, and Fig.~\ref{fig:S_rich_stage} shows the NO and NH$_3$ that leave
+the rich stage. Tables~\ref{tab:S_numbers_1atm} and \ref{tab:S_numbers_20atm} give, for each
+mechanism, the numbers that Figs.~\ref{fig:oxidation_survival} and \ref{fig:formation_destruction}
+draw.
+
+\input{../figures/figS_outlet_species_caption.tex}
+\input{../figures/figS_rich_stage_caption.tex}
+
+\begin{table}[!htbp]
+\centering
+\caption{Results of the chain for each mechanism at 1~atm and $\phi_1 = 1.15$. NO is the outlet
+NO of the reactor. $\fox$, $s$ and $y$ are the shares of Eq.~\eqref{eq:split}. ``Reburned'' is the
+share of the outlet N$_2$ whose atoms had been bonded to oxygen. ``First N--O bond by'' gives the
+share of the oxidized fuel nitrogen that receives its first bond to oxygen in a step of NH, N or
+NH$_2$ (Eq.~\eqref{eq:oxidation}). ``Reduced per NO'' is the number of oxidized atoms that the
+reactor reduces for each oxidized atom that leaves as NO or NO$_2$, the sum of
+Eq.~\eqref{eq:pair} divided by $y$. A dagger marks the three mechanisms of
+Section~\ref{sec:outliers}.}
+\label{tab:S_numbers_1atm}
+\small
+\input{tableS_numbers_1atm.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{The numbers of Table~\ref{tab:S_numbers_1atm} at 20~atm and $\phi_1 = 1.10$.}
+\label{tab:S_numbers_20atm}
+\small
+\input{tableS_numbers_20atm.tex}
+\end{table}
+
+% =====================================================================
+\section{Pressure and operating conditions}
+\label{sec:S_sweep}
+
+The main text uses one set of residence times, inlet temperature and lean equivalence ratio at 1
+and 20~atm. Figure~\ref{fig:S_pressure} repeats the chain of the core set from 1 to 40~atm, and
+Fig.~\ref{fig:S_robustness} changes one operating condition at a time. For each setting, the scan
+of $\phi_1$ was repeated and the chain was solved at the best $\phi_1$ of most core mechanisms.
+
+\input{../figures/figS_pressure_caption.tex}
+\input{../figures/figS_robustness_caption.tex}
+
+% =====================================================================
+\section{Markov chains of other mechanisms}
+\label{sec:S_chains}
+
+Figures~\ref{fig:S_chain_271_Gong_2026_1atm} to \ref{fig:S_chain_277_Ren_2026_1atm} draw the chain
+of Fig.~\ref{fig:markov_chain} for five other cases, with the same layout and the same rule for the
+arrows that are drawn. Gong 2026 and Liao 2024 have the lowest and the highest surviving share of
+the core set at 1~atm. Stagni 2025 at 20~atm shows the effect of pressure on the mechanism of
+Fig.~\ref{fig:markov_chain}. Li 2026 and Ren 2026 are two of the mechanisms of
+Section~\ref{sec:outliers}.
+
+\input{../figures/figS_chain_271_Gong_2026_1atm_caption.tex}
+\input{../figures/figS_chain_043_Liao_2024_1atm_caption.tex}
+\input{../figures/figS_chain_187_Stagni_2025_20atm_caption.tex}
+\input{../figures/figS_chain_193_Li_2026_1atm_caption.tex}
+\input{../figures/figS_chain_277_Ren_2026_1atm_caption.tex}
+
+% =====================================================================
+\section{Rate constants}
+\label{sec:S_rates}
+
+Figures~\ref{fig:S_rates_no} and \ref{fig:S_rates_other} show how the rate constants of eight
+steps of Table~\ref{tab:spearman} change with temperature, computed as in
+Section~\ref{sec:rates}. Figure~\ref{fig:S_rates_no} shows the reactions of NO with NH and
+NH$_2$. Figure~\ref{fig:S_rates_other} shows the reaction of NO with N, the two steps that give
+most nitrogen atoms their first bond to oxygen, and NH + O$_2$ $\rightarrow$ HNO + O.
+
+\input{../figures/figS_rates_no_caption.tex}
+\input{../figures/figS_rates_other_caption.tex}
+
+% =====================================================================
+\section{Rank correlations}
+\label{sec:S_correlations}
+
+Table~\ref{tab:S_spearman} gives every rank correlation of Table~\ref{tab:spearman} with its $p$
+value and with the $p$ value after the Holm correction for all the correlations of the table.
+Figures~\ref{fig:S_scatter_survival} and \ref{fig:S_scatter_oxidized} draw the correlations with
+$p < 0.05$.
+
+\begin{table}[!htbp]
+\centering
+\caption{Spearman rank correlation, across the mechanisms of the core set that have the step,
+between the rate constant of each step at 2000~K and 1~atm and the two shares of
+Eq.~\eqref{eq:split}. $n$ is the number of mechanisms. $p_\mathrm{Holm}$ is the $p$ value after the
+Holm step-down correction over all the correlations of the table, at both pressures and for both
+shares.}
+\label{tab:S_spearman}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tableS_spearman.tex}
+\end{table}
+
+\input{../figures/figS_scatter_survival_caption.tex}
+\input{../figures/figS_scatter_oxidized_caption.tex}
+
+% =====================================================================
+\section{Data files}
+\label{sec:S_data}
+
+Two comma-separated files are in the folder \texttt{supplementary\_\allowbreak data}. The script
+\texttt{supplement\_\allowbreak tables.py} writes them from the data files of the study.
+
+\paragraph{Data S1, \texttt{staged\_scan.csv}.} Every case of the scan of
+Fig.~\ref{fig:staging_optimum}, one row for each mechanism, pressure and rich equivalence ratio.
+The columns give the mechanism, its folder in the collection, the DOI of its paper, the pressure
+(\texttt{p\_atm}), $\phi_1$ (\texttt{phi\_rich}) and the temperatures of the two stages in K. The
+remaining columns give the mole fractions in ppm of NO, N$_2$O, NH$_3$ and NO$_2$ that leave the
+rich stage (\texttt{rich\_}), that leave the reactor (\texttt{outlet\_}) and at the adiabatic
+equilibrium of the whole mixture at constant pressure (\texttt{equilibrium\_}). A cell is empty
+when the mechanism does not contain the species.
+
+\paragraph{Data S2, \texttt{mechanism\_numbers.csv}.} The results of the chain, one row for each
+mechanism and pressure at the $\phi_1$ of Tables~\ref{tab:S_numbers_1atm} and
+\ref{tab:S_numbers_20atm}. All shares are fractions, not percentages.
+\begin{description}\itemsep0pt
+\item[\texttt{outlier}] true for the three mechanisms of Section~\ref{sec:outliers}.
+\item[\texttt{phi\_rich}, \texttt{NO\_ppm}] $\phi_1$ of the chain and the outlet NO of the reactor.
+\item[\texttt{best\_phi}] the $\phi_1$ that gives this mechanism its least outlet NO.
+\item[\texttt{oxidized}, \texttt{survival}, \texttt{to\_NO}] $\fox$, $s$ and $y$ of Eq.~\eqref{eq:split}.
+\item[\texttt{reburned\_share\_of\_N2}] share of the outlet N$_2$ whose atoms had been bonded to oxygen.
+\item[\texttt{lean\_share\_of\_NO}] share of $y$ that the lean stage adds (Section~\ref{sec:lean}).
+\item[\texttt{oxidized\_by\_}] share of the oxidized fuel nitrogen that receives its first bond to
+  oxygen in a step of NH, N, NH$_2$ or another species (Eq.~\eqref{eq:oxidation}).
+\item[\texttt{reduced\_per\_NO}] oxidized atoms reduced for each oxidized atom that leaves as NO or
+  NO$_2$ (Eq.~\eqref{eq:pair} divided by $y$); the columns \texttt{reduced\_per\_NO\_by\_} split it by the
+  radical that makes the N--N bond.
+\item[\texttt{NOx\_share\_mass\_balance}] NO and NO$_2$ of the reactor per fuel nitrogen atom, from a
+  nitrogen mass balance of the reactor solution (Section~\ref{sec:closure}).
+\item[\texttt{air\_share\_of\_NOx}] share of this NO and NO$_2$ that comes from the nitrogen of the air
+  (Eq.~\eqref{eq:closure}).
+\item[\texttt{to\_NO\_terms\_separate}] $y$ when the terms of a rate expression are not added first
+  (Section~\ref{sec:closure}).
+\item[\texttt{untracked\_steps}, \texttt{n\_states}] the two quantities of Table~\ref{tab:S_coverage}.
+\end{description}
+
+\end{document}

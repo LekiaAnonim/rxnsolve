@@ -59,6 +59,24 @@
   step), and the matching manuscript sections, including an appendix at 20 atm.
   `atoms_batch.py` writes the air chain, the fuel chain with each rate term
   followed as its own reaction, and the number of N steps with a negative A.
+- Ammonia study supplementary material (`manuscript/supplementary.tex`, 13
+  figures, 5 tables, 2 CSV data files). `sweep_batch.py` repeats the scan and
+  the chain at 1 to 40 atm and with one reactor setting changed at a time (22
+  settings); the surviving share carries 101 to 177% of the variance of ln y in
+  every setting. `key_rates_T.py` gives the key rate constants from 1000 to
+  2500 K. `figS_species.py`, `figS_sweep.py`, `figS_rates.py` and
+  `figS_rate_scatter.py` draw the supplementary figures, and
+  `fig_markov_chain.py IN OUT` draws the chain of any mechanism.
+  `supplement_tables.py` writes the tables and the CSV files.
+  `manuscript_numbers.py` adds the Holm-corrected p of every rank correlation
+  (3 of 52 stay below 0.05), the rate constants near the median, and the
+  sweep summary. `main.tex` points to the supplement and links to it with
+  xr-hyper.
+- Ammonia study: `repair_check.py` compares the nine repaired mechanism files
+  with the published files. Species and every published number are kept; one
+  duplicate PLOG expression (HCCO + OH, Wang 2026b) was removed and the photon
+  symbol HV was dropped in Guo 2027 and Wang 2026c. The Methods of `main.tex`
+  now say so instead of "as published".
 - Name table: H2NO, HONO2 and HNNO (also cHNNO and tHNNO).
 - Forward prediction (`predict.py`, `python -m rxnsolve predict`). From reactants
   alone it lists every elementary channel of at most 1 (or 2) bonds broken and

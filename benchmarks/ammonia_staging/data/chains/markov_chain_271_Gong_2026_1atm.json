@@ -1,0 +1,1550 @@
+{
+ "folder": "271_Gong_2026",
+ "p_atm": 1.0,
+ "phi_rich": 1.15,
+ "phi_lean": 0.5,
+ "tau_rich": 0.05,
+ "tau_lean": 0.01,
+ "T_in": 600.0,
+ "T_rich": 2188.181371615977,
+ "T_lean": 1661.9531316734813,
+ "NO_ppm": 725.175266747233,
+ "atoms": {
+  "element": "N",
+  "stages": [
+   "rich",
+   "lean"
+  ],
+  "fate": {
+   "N2": 0.9938137478959062,
+   "NO": 0.006088120259849186,
+   "N2O": 8.026600742945765e-05,
+   "NO2": 9.043985275807705e-06,
+   "NH3": 5.01804092289573e-06,
+   "NH2": 2.0932887072828554e-06,
+   "HONO": 1.0674229827072813e-06,
+   "HNO": 3.06966635755044e-07,
+   "NH": 3.0247204792463874e-07,
+   "N": 2.3243176543163644e-08,
+   "HNO2": 4.651744383411848e-09,
+   "H2NO": 2.476929189817799e-09,
+   "N2H2": 2.0900238397683666e-09,
+   "HNOH": 6.209447913668987e-10,
+   "HONO2": 2.5319959594168187e-10,
+   "NNH": 1.7059775116049564e-10,
+   "NO3": 7.613754846663125e-11,
+   "N2H3": 4.0862544256920796e-11,
+   "H2NN": 2.9732047547715493e-11,
+   "NH2OH": 4.220154773365819e-12,
+   "N2H4": 2.6746708696026025e-12,
+   "NCO": 1.8632434626310888e-26,
+   "HNCO": 8.343979899200044e-27,
+   "CN": 6.02720464618236e-30,
+   "HCN": 5.717425761764223e-30,
+   "CH2NO2": 4.4901261578434545e-30,
+   "HNC": 1.0737324900693384e-30,
+   "HON": 3.222406656552836e-32,
+   "HCNO": 2.904437202747565e-32,
+   "HOCN": 7.761451577356928e-33,
+   "NCN": 3.16578345206165e-33,
+   "HNCN": 1.500897654102966e-33,
+   "H2CN": 1.1016074244993645e-33,
+   "HCNH": 6.354130164395452e-36,
+   "CH2NO": 8.127944574185112e-38,
+   "CH3NO": 1.0545109161519004e-38,
+   "CH3ONO": 7.513972635214191e-39,
+   "CH2NH": 2.7478557336952953e-39,
+   "CH3ONH2": 9.554672587984034e-40,
+   "CH3ONO2": 1.5207591323564431e-40,
+   "CH3NH2": 4.584406480181921e-41,
+   "CH2NH2": 6.412566311855438e-42,
+   "CH3NH": 3.860373855651647e-43,
+   "CH3NO2": 1.025994280573734e-46,
+   "CH3CH2ONO2": 2.3632048008567392e-56,
+   "CH3CH2ONO": 1.0175635590629848e-57,
+   "CH3OCH2NH2": 1.8587216924638044e-70,
+   "CH2OCH2NH2": 1.2230363287273124e-71,
+   "CH3OCHNH2": 1.1390696585295246e-71,
+   "CH3OCH2NH": 7.766622443956025e-72,
+   "CH3OCH2ONH2": 5.9412661660515296e-77,
+   "CH2OCH2OCH2NH2": 7.2398339637024e-95,
+   "CH3OCH2OCH2NH": 7.217321629686465e-96,
+   "CH3OCH2OCH2NH2": 2.0151372061706617e-96,
+   "CH3OCH2OCHNH2": 8.163595276336828e-98
+  },
+  "history": {
+   "first bonded to N": 0.5461586164170792,
+   "first bonded to O": 0.4537254603898274,
+   "first bonded to N, later to O": 0.00010848635261872905,
+   "never bonded to a heavy atom": 7.436840474834889e-06,
+   "first bonded to C": 8.848317004420285e-27,
+   "first bonded to C, later to O": 1.7834825563474464e-31
+  },
+  "oxidized": 0.45383394674244615,
+  "to_NO": 0.006097164245124994,
+  "to_N2": 0.9938137478959062,
+  "survival": 0.013434791048332874,
+  "reburned_share_of_N2": 0.450482062546564,
+  "decisions": [
+   {
+    "stage": "rich",
+    "reaction": "N + OH <=> H + NO",
+    "partner": "O",
+    "share": 0.22218624568212514,
+    "to_NO": 0.008742284500666464,
+    "to_N2": 0.9911913346805047
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + OH <=> H + HNO",
+    "partner": "O",
+    "share": 0.19320107210735574,
+    "to_NO": 0.008750577114953396,
+    "to_N2": 0.9911829971711632
+   },
+   {
+    "stage": "rich",
+    "reaction": "N + NO <=> N2 + O",
+    "partner": "N",
+    "share": 0.1889150564166622,
+    "to_NO": 1.2693338061014823e-32,
+    "to_N2": 0.9999999999353109
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NO <=> H + N2O",
+    "partner": "N",
+    "share": 0.16905274646383714,
+    "to_NO": 1.8094476724450094e-05,
+    "to_N2": 0.9999266524930595
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NH2 <=> H + N2H2",
+    "partner": "N",
+    "share": 0.06053721312065065,
+    "to_NO": 1.1188223023074902e-05,
+    "to_N2": 0.9999886761901468
+   },
+   {
+    "stage": "rich",
+    "reaction": "NNH + O <=> NH + NO",
+    "partner": "N",
+    "share": 0.033113235946914406,
+    "to_NO": 2.7318754634970335e-28,
+    "to_N2": 0.9999999999352024
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NO <=> N2 + OH",
+    "partner": "N",
+    "share": 0.026391956910067377,
+    "to_NO": 1.2693338061014823e-32,
+    "to_N2": 0.9999999999353109
+   },
+   {
+    "stage": "rich",
+    "reaction": "N + NH2 <=> 2 H + N2",
+    "partner": "N",
+    "share": 0.0223345147216645,
+    "to_NO": 1.3660011989525135e-28,
+    "to_N2": 0.999999999935311
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + NO <=> NNH + OH",
+    "partner": "N",
+    "share": 0.01872580762608524,
+    "to_NO": 2.7318754634970335e-28,
+    "to_N2": 0.9999999999352024
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + O <=> H + HNO",
+    "partner": "O",
+    "share": 0.017887983180370853,
+    "to_NO": 0.008750577114953396,
+    "to_N2": 0.9911829971711633
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + NO <=> H2O + N2",
+    "partner": "N",
+    "share": 0.01122484617065902,
+    "to_NO": 1.2693338061014823e-32,
+    "to_N2": 0.9999999999353109
+   },
+   {
+    "stage": "rich",
+    "reaction": "2 NH <=> 2 H + N2",
+    "partner": "N",
+    "share": 0.010398384668097001,
+    "to_NO": 1.366001198440082e-28,
+    "to_N2": 0.999999999935311
+   }
+  ],
+  "decided_in": {
+   "rich, to N": 0.5458675987595012,
+   "rich, to O": 0.4514525243288686,
+   "lean, to O": 0.0022729360609588614,
+   "lean, to N": 0.0003995040101967834,
+   "lean, to C": 8.848106035491755e-27,
+   "rich, to C": 3.8931718416656997e-31
+  },
+  "oxidations": [
+   {
+    "stage": "rich",
+    "reaction": "N + OH <=> H + NO",
+    "share": 0.22219419460891282,
+    "to_NO": 0.008742284500666466,
+    "to_N2": 0.9911913346805048
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + OH <=> H + HNO",
+    "share": 0.19320798406166134,
+    "to_NO": 0.008750577114953396,
+    "to_N2": 0.9911829971711631
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + O <=> H + HNO",
+    "share": 0.017888623126763672,
+    "to_NO": 0.008750577114953396,
+    "to_N2": 0.9911829971711632
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + O <=> H + NO",
+    "share": 0.009605033645463472,
+    "to_NO": 0.008742284500666464,
+    "to_N2": 0.9911913346805047
+   },
+   {
+    "stage": "rich",
+    "reaction": "H + H2NO <=> NH2 + OH",
+    "share": 0.003621621796840669,
+    "to_NO": 0.00876926664652379,
+    "to_N2": 0.9911642052694665
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + O2 <=> HNO + O",
+    "share": 0.001676747139852881,
+    "to_NO": 0.008750577114953395,
+    "to_N2": 0.9911829971711631
+   },
+   {
+    "stage": "rich",
+    "reaction": "N + O2 <=> NO + O",
+    "share": 0.0015889745704227751,
+    "to_NO": 0.008742284500666464,
+    "to_N2": 0.9911913346805045
+   },
+   {
+    "stage": "rich",
+    "reaction": "H + HNOH <=> NH2 + OH",
+    "share": 0.0010883123976262996,
+    "to_NO": 0.008738727048543272,
+    "to_N2": 0.991195010554112
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH2 + O <=> H + HNO",
+    "share": 0.000855028527121894,
+    "to_NO": 0.9396581228342371,
+    "to_N2": 0.05525784719873867
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH + OH <=> H + HNO",
+    "share": 0.0005026356574857762,
+    "to_NO": 0.939658122834237,
+    "to_N2": 0.05525784719873867
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + O2 <=> NO + OH",
+    "share": 0.000442772728801564,
+    "to_NO": 0.008742284500666466,
+    "to_N2": 0.9911913346805047
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH + O2 <=> HNO + O",
+    "share": 0.00034749179377975055,
+    "to_NO": 0.9396581228342371,
+    "to_N2": 0.05525784719873868
+   }
+  ],
+  "pair_bonds": [
+   {
+    "stage": "rich",
+    "reaction": "N + NO <=> N2 + O",
+    "oxidized": true,
+    "share": 0.18892181503463112,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NO <=> H + N2O",
+    "oxidized": true,
+    "share": 0.16895576563310594,
+    "to_N2": 0.9999448134253642,
+    "to_N2O": 5.5186509614972587e-05
+   },
+   {
+    "stage": "rich",
+    "reaction": "NNH + O <=> NH + NO",
+    "oxidized": true,
+    "share": 0.033114420604801034,
+    "to_N2": 0.9999999999352024,
+    "to_N2O": 3.329853201832352e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NO <=> N2 + OH",
+    "oxidized": true,
+    "share": 0.02639290110772741,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + NO <=> NNH + OH",
+    "oxidized": true,
+    "share": 0.018726477545825012,
+    "to_N2": 0.9999999999352025,
+    "to_N2O": 3.329853201832353e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + NO <=> H2O + N2",
+    "oxidized": true,
+    "share": 0.01122524774191169,
+    "to_N2": 0.9999999999353109,
+    "to_N2O": 3.329853201832714e-33
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH + NO <=> H + N2O",
+    "oxidized": true,
+    "share": 0.00020692310804293712,
+    "to_N2": 0.8513122481141592,
+    "to_N2O": 0.14868775093123507
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH2 + NO <=> H2O + N2",
+    "oxidized": true,
+    "share": 5.2174548478755596e-05,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH2 + NO <=> NNH + OH",
+    "oxidized": true,
+    "share": 4.970580001086792e-05,
+    "to_N2": 0.9999991848089674,
+    "to_N2O": 3.329850487581648e-33
+   },
+   {
+    "stage": "lean",
+    "reaction": "N + NO <=> N2 + O",
+    "oxidized": true,
+    "share": 3.6285112315849826e-05,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH + NO <=> N2 + OH",
+    "oxidized": true,
+    "share": 2.9706859679285346e-05,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.329853201832714e-33
+   },
+   {
+    "stage": "lean",
+    "reaction": "NNH + O <=> NH + NO",
+    "oxidized": true,
+    "share": 1.4283855331531195e-05,
+    "to_N2": 0.9999991848089673,
+    "to_N2O": 3.329850487581647e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "N + NO <=> N2 + O",
+    "oxidized": false,
+    "share": 0.1889218150346313,
+    "to_N2": 0.9999999999353109,
+    "to_N2O": 3.329853201832714e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NO <=> H + N2O",
+    "oxidized": false,
+    "share": 0.16901177973940734,
+    "to_N2": 0.9999448316751819,
+    "to_N2O": 5.516821962938255e-05
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NH2 <=> H + N2H2",
+    "oxidized": false,
+    "share": 0.060472093949872296,
+    "to_N2": 0.9999999755892054,
+    "to_N2O": 3.329853120763757e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NNH + O <=> NH + NO",
+    "oxidized": false,
+    "share": 0.03311442060480103,
+    "to_N2": 0.9999999999352024,
+    "to_N2O": 3.3298532018323534e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH + NO <=> N2 + OH",
+    "oxidized": false,
+    "share": 0.026392901107727396,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "N + NH2 <=> 2 H + N2",
+    "oxidized": false,
+    "share": 0.022335313752045744,
+    "to_N2": 0.9999999999353109,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + NO <=> NNH + OH",
+    "oxidized": false,
+    "share": 0.018726477545825328,
+    "to_N2": 0.9999999999352025,
+    "to_N2O": 3.329853201832354e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "NH2 + NO <=> H2O + N2",
+    "oxidized": false,
+    "share": 0.011225247741911878,
+    "to_N2": 0.9999999999353109,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "2 NH <=> 2 H + N2",
+    "oxidized": false,
+    "share": 0.010398756680316677,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.329853201832714e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "N + NH <=> H + N2",
+    "oxidized": false,
+    "share": 0.00470099814102747,
+    "to_N2": 0.999999999935311,
+    "to_N2O": 3.3298532018327146e-33
+   },
+   {
+    "stage": "rich",
+    "reaction": "2 NH2 <=> H + N2H3",
+    "oxidized": false,
+    "share": 0.00030464018692947457,
+    "to_N2": 0.9999999661063989,
+    "to_N2O": 3.329853089187403e-33
+   },
+   {
+    "stage": "lean",
+    "reaction": "NH + NO <=> H + N2O",
+    "oxidized": false,
+    "share": 0.00020693817383404508,
+    "to_N2": 0.8513229867145037,
+    "to_N2O": 0.1486769258226598
+   }
+  ],
+  "oxidized_then_paired": 0.4477354000245269,
+  "paired_since_inlet": 0.0,
+  "untracked_steps": 8.262680329412991e-31,
+  "n_states": 578,
+  "graph": {
+   "nodes": [
+    {
+     "species": "N2",
+     "oxidized": false,
+     "visits": 1.0920547375596454
+    },
+    {
+     "species": "NH3",
+     "oxidized": false,
+     "visits": 1.0101638649791627
+    },
+    {
+     "species": "NH2",
+     "oxidized": false,
+     "visits": 1.0085183573261034
+    },
+    {
+     "species": "NH",
+     "oxidized": false,
+     "visits": 0.9050767791536877
+    },
+    {
+     "species": "N2",
+     "oxidized": true,
+     "visits": 0.8951684544890633
+    },
+    {
+     "species": "NO",
+     "oxidized": true,
+     "visits": 0.46090840270000877
+    },
+    {
+     "species": "N",
+     "oxidized": false,
+     "visits": 0.426471620893983
+    },
+    {
+     "species": "HNO",
+     "oxidized": true,
+     "visits": 0.21945278673869517
+    },
+    {
+     "species": "N2O",
+     "oxidized": true,
+     "visits": 0.16934376898708525
+    },
+    {
+     "species": "N2O",
+     "oxidized": false,
+     "visits": 0.16934376898632117
+    },
+    {
+     "species": "NNH",
+     "oxidized": false,
+     "visits": 0.11508586610037509
+    },
+    {
+     "species": "N2H2",
+     "oxidized": false,
+     "visits": 0.06094489078426141
+    },
+    {
+     "species": "NNH",
+     "oxidized": true,
+     "visits": 0.054056027777287366
+    },
+    {
+     "species": "H2NO",
+     "oxidized": true,
+     "visits": 0.004308248753776202
+    },
+    {
+     "species": "NO2",
+     "oxidized": true,
+     "visits": 0.0026924215589778718
+    },
+    {
+     "species": "HNOH",
+     "oxidized": true,
+     "visits": 0.0010899450244552709
+    },
+    {
+     "species": "HONO",
+     "oxidized": true,
+     "visits": 0.000702144720598926
+    },
+    {
+     "species": "H2NN",
+     "oxidized": false,
+     "visits": 0.0005356920024455998
+    },
+    {
+     "species": "N2H3",
+     "oxidized": false,
+     "visits": 0.0003333362748556504
+    }
+   ],
+   "edges": [
+    {
+     "from": {
+      "species": "NH3",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "steps": 1.0077228682201997,
+     "reactions": [
+      {
+       "reaction": "NH3 + OH <=> H2O + NH2",
+       "steps": 1.0017344790370062
+      },
+      {
+       "reaction": "NH3 + O <=> NH2 + OH",
+       "steps": 0.004382845051647885
+      },
+      {
+       "reaction": "NH3 + M <=> H + NH2 + M",
+       "steps": 0.0016047560143201366
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "steps": 0.9050190821420832,
+     "reactions": [
+      {
+       "reaction": "H + NH2 <=> H2 + NH",
+       "steps": 0.7644222219698974
+      },
+      {
+       "reaction": "NH2 + OH <=> H2O + NH",
+       "steps": 0.13068155054203168
+      },
+      {
+       "reaction": "NH2 + O <=> NH + OH",
+       "steps": 0.006790352180886496
+      },
+      {
+       "reaction": "2 NH2 <=> NH + NH3",
+       "steps": 0.003122554118288207
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N",
+      "oxidized": false
+     },
+     "steps": 0.4264498850851231,
+     "reactions": [
+      {
+       "reaction": "H + NH <=> H2 + N",
+       "steps": 0.3365268128888902
+      },
+      {
+       "reaction": "NH + OH <=> H2O + N",
+       "steps": 0.08869497709231657
+      },
+      {
+       "reaction": "NH + NH2 <=> N + NH3",
+       "steps": 0.0006744691370665586
+      },
+      {
+       "reaction": "2 NH <=> N + NH2",
+       "steps": 0.000553625966849807
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": true
+     },
+     "steps": 0.2266581304047441,
+     "reactions": [
+      {
+       "reaction": "N + NO <=> N2 + O",
+       "steps": 0.18895810014694697
+      },
+      {
+       "reaction": "NH + NO <=> N2 + OH",
+       "steps": 0.026422607967406694
+      },
+      {
+       "reaction": "NH2 + NO <=> H2O + N2",
+       "steps": 0.011277422290390443
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "steps": 0.22397358265840658,
+     "reactions": [
+      {
+       "reaction": "N + OH <=> H + NO",
+       "steps": 0.22229873862632507
+      },
+      {
+       "reaction": "N + O2 <=> NO + O",
+       "steps": 0.0016748440320815128
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "HNO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "steps": 0.21907975647757746,
+     "reactions": [
+      {
+       "reaction": "H + NO (+M) <=> HNO (+M)",
+       "steps": 0.11282461922382724
+      },
+      {
+       "reaction": "H + HNO <=> H2 + NO",
+       "steps": 0.08729766374166255
+      },
+      {
+       "reaction": "HNO + OH <=> H2O + NO",
+       "steps": 0.017362694467403503
+      },
+      {
+       "reaction": "NNH + NO <=> HNO + N2",
+       "steps": 0.0009654408335689331
+      },
+      {
+       "reaction": "HNO + O2 <=> HO2 + NO",
+       "steps": 0.0003445849412571041
+      },
+      {
+       "reaction": "HNO + O <=> NO + OH",
+       "steps": 0.0002620506384893733
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": false
+     },
+     "steps": 0.2024762791835401,
+     "reactions": [
+      {
+       "reaction": "N + NO <=> N2 + O",
+       "steps": 0.18895810014691217
+      },
+      {
+       "reaction": "N + NH2 <=> 2 H + N2",
+       "steps": 0.0111676781239632
+      },
+      {
+       "reaction": "N + NH <=> H + N2",
+       "steps": 0.002350500912664745
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "HNO",
+      "oxidized": true
+     },
+     "steps": 0.19573485865277968,
+     "reactions": [
+      {
+       "reaction": "NH + OH <=> H + HNO",
+       "steps": 0.19371061971914705
+      },
+      {
+       "reaction": "NH + O2 <=> HNO + O",
+       "steps": 0.002024238933632631
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2O",
+      "oxidized": false
+     },
+     "steps": 0.16927797105513193,
+     "reactions": [
+      {
+       "reaction": "NH + NO <=> H + N2O",
+       "steps": 0.16927511636903633
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "N2O",
+      "oxidized": true
+     },
+     "steps": 0.16927511636924455,
+     "reactions": [
+      {
+       "reaction": "NH + NO <=> H + N2O",
+       "steps": 0.16927511636924455
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2O",
+      "oxidized": true
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": true
+     },
+     "steps": 0.16717097909576914,
+     "reactions": [
+      {
+       "reaction": "H + N2O <=> N2 + OH",
+       "steps": 0.09347329149993362
+      },
+      {
+       "reaction": "N2O (+M) <=> N2 + O (+M)",
+       "steps": 0.0733464950209894
+      },
+      {
+       "reaction": "N2O + OH <=> HO2 + N2",
+       "steps": 0.00030204961170835485
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2O",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": false
+     },
+     "steps": 0.1671709790951477,
+     "reactions": [
+      {
+       "reaction": "H + N2O <=> N2 + OH",
+       "steps": 0.09347329149959688
+      },
+      {
+       "reaction": "N2O (+M) <=> N2 + O (+M)",
+       "steps": 0.07334649502075534
+      },
+      {
+       "reaction": "N2O + OH <=> HO2 + N2",
+       "steps": 0.0003020496117042766
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NNH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": false
+     },
+     "steps": 0.11508585071434381,
+     "reactions": [
+      {
+       "reaction": "NNH <=> H + N2",
+       "steps": 0.11485893273467931
+      },
+      {
+       "reaction": "NNH + O2 <=> HO2 + N2",
+       "steps": 0.00022623609751667485
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2H2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": false
+     },
+     "steps": 0.0604675869074004,
+     "reactions": [
+      {
+       "reaction": "N2H2 + M <=> H + NNH + M",
+       "steps": 0.03586751140935755
+      },
+      {
+       "reaction": "H + N2H2 <=> H2 + NNH",
+       "steps": 0.02023498050134238
+      },
+      {
+       "reaction": "N2H2 + OH <=> H2O + NNH",
+       "steps": 0.004057924717313717
+      },
+      {
+       "reaction": "N2H2 + O <=> NNH + OH",
+       "steps": 0.0001921095616957351
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NNH",
+      "oxidized": true
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": true
+     },
+     "steps": 0.05405602051742381,
+     "reactions": [
+      {
+       "reaction": "NNH <=> H + N2",
+       "steps": 0.053901078077440684
+      },
+      {
+       "reaction": "NNH + O2 <=> HO2 + N2",
+       "steps": 0.00015433557088584076
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": true
+     },
+     "steps": 0.05190488780596844,
+     "reactions": [
+      {
+       "reaction": "NNH + O <=> NH + NO",
+       "steps": 0.033128704460132566
+      },
+      {
+       "reaction": "NH2 + NO <=> NNH + OH",
+       "steps": 0.01877618334583588
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": false
+     },
+     "steps": 0.03917190551468516,
+     "reactions": [
+      {
+       "reaction": "NH + NO <=> N2 + OH",
+       "steps": 0.02642260796737809
+      },
+      {
+       "reaction": "2 NH <=> 2 H + N2",
+       "steps": 0.010398796634642332
+      },
+      {
+       "reaction": "N + NH <=> H + N2",
+       "steps": 0.002350500912664743
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": false
+     },
+     "steps": 0.033128704460118806,
+     "reactions": [
+      {
+       "reaction": "NNH + O <=> NH + NO",
+       "steps": 0.033128704460118806
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2H2",
+      "oxidized": false
+     },
+     "steps": 0.030326107835770378,
+     "reactions": [
+      {
+       "reaction": "NH + NH2 <=> H + N2H2",
+       "steps": 0.030270011004406357
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2H2",
+      "oxidized": false
+     },
+     "steps": 0.03027001100440584,
+     "reactions": [
+      {
+       "reaction": "NH + NH2 <=> H + N2H2",
+       "steps": 0.03027001100440584
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2",
+      "oxidized": false
+     },
+     "steps": 0.022445100414303823,
+     "reactions": [
+      {
+       "reaction": "NH2 + NO <=> H2O + N2",
+       "steps": 0.011277422290340441
+      },
+      {
+       "reaction": "N + NH2 <=> 2 H + N2",
+       "steps": 0.01116767812396338
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": false
+     },
+     "steps": 0.018776183345788375,
+     "reactions": [
+      {
+       "reaction": "NH2 + NO <=> NNH + OH",
+       "steps": 0.018776183345788375
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "HNO",
+      "oxidized": true
+     },
+     "steps": 0.01876179271947688,
+     "reactions": [
+      {
+       "reaction": "NH2 + O <=> H + HNO",
+       "steps": 0.01874365165388556
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "steps": 0.01039030852110031,
+     "reactions": [
+      {
+       "reaction": "NH + O <=> H + NO",
+       "steps": 0.009779645800217096
+      },
+      {
+       "reaction": "NH + O2 <=> NO + OH",
+       "steps": 0.0006106627208832142
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NH3",
+      "oxidized": false
+     },
+     "steps": 0.00772786429538906,
+     "reactions": [
+      {
+       "reaction": "H + NH3 <=> H2 + NH2",
+       "steps": 0.0038846569456327854
+      },
+      {
+       "reaction": "2 NH2 <=> NH + NH3",
+       "steps": 0.003122554118288207
+      },
+      {
+       "reaction": "NH + NH2 <=> N + NH3",
+       "steps": 0.0006744691370665705
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "H2NO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "HNO",
+      "oxidized": true
+     },
+     "steps": 0.0043081357925239955,
+     "reactions": [
+      {
+       "reaction": "H2NO + OH <=> H2O + HNO",
+       "steps": 0.0022449645228741896
+      },
+      {
+       "reaction": "H + H2NO <=> H2 + HNO",
+       "steps": 0.0020014131093523207
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "H2NO",
+      "oxidized": true
+     },
+     "steps": 0.0037913808454606516,
+     "reactions": [
+      {
+       "reaction": "H + H2NO <=> NH2 + OH",
+       "steps": 0.00362940986070296
+      },
+      {
+       "reaction": "NH2 + O2 <=> H2NO + O",
+       "steps": 0.00014711962944766673
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NO2",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "steps": 0.002671235456477039,
+     "reactions": [
+      {
+       "reaction": "H + NO2 <=> NO + OH",
+       "steps": 0.002373781405631395
+      },
+      {
+       "reaction": "NO2 + O <=> NO + O2",
+       "steps": 0.0002832064140620554
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NO2",
+      "oxidized": true
+     },
+     "steps": 0.0023893741930884004,
+     "reactions": [
+      {
+       "reaction": "HO2 + NO <=> NO2 + OH",
+       "steps": 0.0013737760878508418
+      },
+      {
+       "reaction": "NO + O (+M) <=> NO2 (+M)",
+       "steps": 0.0010065460025482599
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2O",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": true
+     },
+     "steps": 0.0019546562127812704,
+     "reactions": [
+      {
+       "reaction": "NNH + O <=> H + N2O",
+       "steps": 0.0019546562127812704
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2O",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": false
+     },
+     "steps": 0.001954656212780463,
+     "reactions": [
+      {
+       "reaction": "NNH + O <=> H + N2O",
+       "steps": 0.001954656212780463
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "HNOH",
+      "oxidized": true
+     },
+     "steps": 0.0010898752968200199,
+     "reactions": [
+      {
+       "reaction": "H + HNOH <=> NH2 + OH",
+       "steps": 0.0010898752968200199
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "steps": 0.000595136062763963,
+     "reactions": [
+      {
+       "reaction": "2 NH <=> N + NH2",
+       "steps": 0.000553625966849807
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "HNOH",
+      "oxidized": true
+     },
+     "to": {
+      "species": "HNO",
+      "oxidized": true
+     },
+     "steps": 0.0005664070244135711,
+     "reactions": [
+      {
+       "reaction": "H + HNOH <=> H2 + HNO",
+       "steps": 0.0003894027829977706
+      },
+      {
+       "reaction": "HNOH + OH <=> H2O + HNO",
+       "steps": 0.00013188873503658437
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "H2NN",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": false
+     },
+     "steps": 0.0005270859120907647,
+     "reactions": [
+      {
+       "reaction": "H2NN <=> H + NNH",
+       "steps": 0.0003130484559969875
+      },
+      {
+       "reaction": "H + H2NN <=> H2 + NNH",
+       "steps": 0.0001689602440952159
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "HNOH",
+      "oxidized": true
+     },
+     "to": {
+      "species": "H2NO",
+      "oxidized": true
+     },
+     "steps": 0.000516378774426513,
+     "reactions": [
+      {
+       "reaction": "H2NO + M <=> HNOH + M",
+       "steps": 0.000516378774426513
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2H2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "H2NN",
+      "oxidized": false
+     },
+     "steps": 0.00039457962731236865,
+     "reactions": [
+      {
+       "reaction": "H + H2NN <=> H + N2H2",
+       "steps": 0.00039457962731236865
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "HONO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "steps": 0.0003936792073756159,
+     "reactions": [
+      {
+       "reaction": "NO + OH (+M) <=> HONO (+M)",
+       "steps": 0.0003858458835272901
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "HNO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "HONO",
+      "oxidized": true
+     },
+     "steps": 0.00037079792965275,
+     "reactions": [
+      {
+       "reaction": "H + HONO <=> HNO + OH",
+       "steps": 0.00037079792965275
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "HONO",
+      "oxidized": true
+     },
+     "steps": 0.0003225908186502571,
+     "reactions": [
+      {
+       "reaction": "NO + OH (+M) <=> HONO (+M)",
+       "steps": 0.0003161412488215283
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2H3",
+      "oxidized": false
+     },
+     "steps": 0.0003083632407984958,
+     "reactions": [
+      {
+       "reaction": "2 NH2 <=> H + N2H3",
+       "steps": 0.0003071500683330568
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2H3",
+      "oxidized": false
+     },
+     "to": {
+      "species": "N2H2",
+      "oxidized": false
+     },
+     "steps": 0.00029114856400043476,
+     "reactions": [
+      {
+       "reaction": "N2H3 + M <=> H + N2H2 + M",
+       "steps": 0.00029111525635067245
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "HONO",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NO2",
+      "oxidized": true
+     },
+     "steps": 0.0002801087675228626,
+     "reactions": [
+      {
+       "reaction": "HONO + OH <=> H2O + NO2",
+       "steps": 0.00024572975313819637
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": false
+     },
+     "steps": 0.00023163396539330533,
+     "reactions": [
+      {
+       "reaction": "NNH + NO <=> HNO + N2",
+       "steps": 0.00017867238476514913
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NNH",
+      "oxidized": true
+     },
+     "steps": 0.00018986307865850464,
+     "reactions": [
+      {
+       "reaction": "NNH + NO <=> HNO + N2",
+       "steps": 0.00014644768421171942
+      }
+     ]
+    },
+    {
+     "from": {
+      "species": "N2O",
+      "oxidized": true
+     },
+     "to": {
+      "species": "NO",
+      "oxidized": true
+     },
+     "steps": 0.00011076174876155336,
+     "reactions": []
+    },
+    {
+     "from": {
+      "species": "NH2",
+      "oxidized": false
+     },
+     "to": {
+      "species": "H2NN",
+      "oxidized": false
+     },
+     "steps": 0.00010070870609783706,
+     "reactions": []
+    }
+   ],
+   "exits": [
+    {
+     "species": "N2",
+     "oxidized": false,
+     "share": 0.5461184809566273
+    },
+    {
+     "species": "N2",
+     "oxidized": true,
+     "share": 0.44769526693927864
+    },
+    {
+     "species": "NO",
+     "oxidized": true,
+     "share": 0.006088120259849183
+    }
+   ]
+  }
+ }
+}

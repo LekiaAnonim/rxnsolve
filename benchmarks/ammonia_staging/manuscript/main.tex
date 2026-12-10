@@ -7,7 +7,9 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{xcolor}
+\usepackage{xr-hyper}
 \usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\externaldocument{supplementary}
 \graphicspath{{../figures/}}
 \biboptions{sort&compress}
 \journal{Combustion and Flame}
@@ -130,10 +132,19 @@ We collected the mechanisms of recent ammonia papers. From each research group w
 mechanism, and the carbon-free mechanism when the group had one (26 mechanisms). We added the
 carbon-free mechanisms of six groups with one paper each. Of the 32 mechanisms, 18 contain only
 H, N and O. They have 17 to 460 species and 79 to 3,309 reactions. Table~\ref{tab:mechanisms}
-in the Appendix lists them. We used every mechanism as published. CHEMKIN files were converted to
-Cantera input with ck2yaml, with the thermochemistry file of the same paper where it was separate,
-and one Cantera CTI file was converted with cti2yaml. All simulations used Cantera 3.2
-\cite{cantera}.
+in the Appendix lists them. CHEMKIN files were converted to Cantera input with ck2yaml, with the
+thermochemistry file of the same paper where it was separate, and one Cantera CTI file was converted
+with cti2yaml. For Stagni 2025 we used the Cantera file that the authors distribute on GitHub. For
+nine mechanisms the published file did not load in Cantera 3.2 or its thermochemistry file was not
+found automatically, so we used a repaired file (Table~\ref{tab:S_provenance} of the Supplementary
+material). Each repaired file has the species of the published files. Every rate parameter and
+thermochemical coefficient of a repaired file appears in the published files, and every rate
+expression of the published files appears in the repaired file, with one exception. In Wang
+2026b~\cite{m132_Wang_2026} one of two duplicate pressure-dependent expressions for HCCO + OH
+$\rightarrow$ CH$_2$ + CO$_2$ was removed, because the sum of the two is negative at low temperature
+and Cantera rejects it. In Guo 2027~\cite{m030_Guo_2027} and Wang 2026c~\cite{m165_Wang_2026} the
+photon symbol HV, which Cantera cannot read, was removed from the reactions in which excited OH or CH
+emits light. Neither change involves nitrogen. All simulations used Cantera 3.2 \cite{cantera}.
 
 \subsection{Staged reactor}
 \label{sec:reactor}
@@ -367,7 +378,9 @@ mixture, 1,598 to 1,720~ppm. At $\phi_1 = 1.0$ the same mechanisms give 2,215 to
 20~atm and $\phi_1 = 1.10$ the outlet NO is 226 to 444~ppm (median 372~ppm). The highest value is
 1.6 times the lowest at 1~atm and 2.0 times at 20~atm. So the mechanisms agree on the design
 choice and disagree on the NO that results from it. Outlet N$_2$O is small at the best $\phi_1$,
-1.7 to 6.4~ppm at 1~atm and 0.8 to 2.0~ppm at 20~atm.
+1.7 to 6.4~ppm at 1~atm and 0.8 to 2.0~ppm at 20~atm. Figures~\ref{fig:S_outlet_species} and
+\ref{fig:S_rich_stage} of the Supplementary material show the other outlet species and the gas that
+leaves the rich stage.
 
 These NO values are higher than the minimum of Gubbi et al.\ \cite{gubbi2024}, who also optimized
 the residence times and added a zone in which NO relaxes towards equilibrium before the air is
@@ -441,7 +454,9 @@ $s = 1.9\%$ in Eq.~\eqref{eq:split}.
 The chain also shows a fact that a species budget cannot show. Of the 99.2\% of the fuel nitrogen
 that leaves as N$_2$, 43\% had been bonded to oxygen. In this mechanism NO is not a by-product that
 a small share of the nitrogen ends in. Almost half of the nitrogen passes through NO or HNO, and
-the reactor then destroys almost all of that NO.
+the reactor then destroys almost all of that NO. Figures~\ref{fig:S_chain_271_Gong_2026_1atm} to
+\ref{fig:S_chain_277_Ren_2026_1atm} of the Supplementary material draw the same chain for four other
+mechanisms and for this mechanism at 20~atm.
 
 \subsection{The mechanisms differ in the surviving share}
 \label{sec:survival}
@@ -456,7 +471,10 @@ while the oxidized share varies by a factor of 1.15 and 1.06. In the terms of
 Eq.~\eqref{eq:variance}, the variance of $\ln s$ is 128\% of the variance of $\ln y$ at 1~atm and
 107\% at 20~atm. The variance of $\ln \fox$ is 14\% and 1\%, and the covariance term is $-42\%$ and
 $-7\%$. The mechanisms that oxidize more nitrogen tend to let less of it survive, which narrows the
-spread of $y$. In every case the spread of $y$ comes from $s$.
+spread of $y$. In every case the spread of $y$ comes from $s$. This also holds from 1 to 40~atm, and
+when one of the residence times, the inlet temperature or the lean equivalence ratio is changed
+(Figs.~\ref{fig:S_pressure} and \ref{fig:S_robustness}). In all 22 settings the variance of $\ln s$
+is 101 to 177\% of the variance of $\ln y$.
 
 The decisions of Eq.~\eqref{eq:decision} show that the first bond to nitrogen forms mainly in N +
 NO $\rightarrow$ N$_2$ + O (20\% of the fuel nitrogen at 1~atm) and in NH + NO $\rightarrow$ N$_2$O + H
@@ -524,7 +542,13 @@ $\rightarrow$ NO + H ($\rho = +0.54$ at 1~atm) and with NH + H $\rightarrow$ N +
 makes the N atoms that N + OH oxidizes. It falls with NH + O$_2$ $\rightarrow$ HNO + O ($-0.44$ at 1~atm
 and $-0.66$ at 20~atm), although this step itself oxidizes NH. These correlations are across
 mechanisms that differ in many parameters at once. They point to the steps to examine first, but they
-do not prove that one rate constant causes the spread.
+do not prove that one rate constant causes the spread. After a Holm correction for all 52 correlations
+of Table~\ref{tab:spearman}, three stay below $p = 0.05$, those of NH + NO $\rightarrow$ N$_2$O + H with
+$s$ at both pressures and that of NH + O$_2$ $\rightarrow$ HNO + O with $\fox$ at 20~atm
+(Table~\ref{tab:S_spearman}). The correlations of NH + NO $\rightarrow$ N$_2$ + OH with $s$ and of NH +
+H $\rightarrow$ N + H$_2$ with $\fox$ rest on few mechanisms, because 26 and 24 of the 29 mechanisms give
+these steps a rate constant within 10\% of the median (Figs.~\ref{fig:S_scatter_survival} and
+\ref{fig:S_scatter_oxidized}).
 
 % =====================================================================
 \section{Discussion}
@@ -561,7 +585,9 @@ been in N$_2$O.
 The study has limits. Each stage is an ideal adiabatic stirred reactor, the air mixes at once, and no
 heat is lost between the stages. Bedick and Boyette \cite{bedick2025} show that heat loss and finite
 mixing raise the NO of reactor networks, so a real combustor can give higher values. The residence
-times are fixed at 50 and 10~ms. The chain needs an atom map for each reaction, so a species without
+times are fixed at 50 and 10~ms. Figure~\ref{fig:S_robustness} changes each of them, the inlet
+temperature and the lean equivalence ratio one at a time, and the spread of $y$ still comes from $s$.
+The chain needs an atom map for each reaction, so a species without
 a structure reduces the detail of the history. The chain moves atoms in the direction of the net
 rate of each step, so the split between fuel nitrogen and air nitrogen follows that convention, and
 the terms of a rate expression must be added first (Section~\ref{sec:closure}). Any method that
@@ -604,7 +630,9 @@ expression.
 \section*{Data availability}
 The reactor model, the atom chain and the scripts that produce every number, figure and table of
 this paper are in the rxnsolve repository, in \texttt{benchmarks/ammonia\_staging}. The mechanisms
-are those published with the papers of Table~\ref{tab:mechanisms}.
+are those published with the papers of Table~\ref{tab:mechanisms}. Table~\ref{tab:S_provenance} of the
+Supplementary material gives the file used for each mechanism, and Data S1 and S2 give the results of
+every simulation as comma-separated files.
 
 % \section*{Use of large language models}
 % \todo{To be written by the authors.}
