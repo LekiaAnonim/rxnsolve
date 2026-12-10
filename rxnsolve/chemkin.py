@@ -74,6 +74,9 @@ class Reaction:
     A: float | None = None         # modified Arrhenius k = A T^n exp(-Ea/RT), as written
     n: float | None = None
     Ea: float | None = None        # in the units of the REACTIONS line (default cal/mol)
+    # auxiliary keyword lines after the reaction line: {"PLOG": [[P, A, n, Ea], ...],
+    # "LOW": [[A, n, Ea]], "CHEB": [...], "REV": [...], "TROE": [...]}; numbers as written
+    aux: dict[str, list[list[float]]] = field(default_factory=dict)
 
     def species(self) -> set[str]:
         return set(self.reactants) | set(self.products)
@@ -86,6 +89,13 @@ class Mechanism:
     thermo: dict[str, ThermoEntry] = field(default_factory=dict)
     reactions: list[Reaction] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # units on the REACTIONS line; Reaction.Ea and Reaction.A stay as written
+    ea_unit: str = "CAL/MOLE"      # CAL/MOLE, KCAL/MOLE, JOULES/MOLE, KJOULES/MOLE, KELVINS, EVOLTS
+    a_unit: str = "MOLES"          # MOLES or MOLECULES
+
+    def ea_kcal(self, ea: float) -> float:
+        """An activation energy in this file's units, in kcal/mol."""
+        return ea * _EA_TO_KCAL[self.ea_unit]
 
     def formula(self, name: str) -> Counter | None:
         t = self.thermo.get(name) or self.thermo.get(name.upper())
@@ -94,6 +104,35 @@ class Mechanism:
     def reactions_of(self, name: str) -> list[Reaction]:
         return [r for r in self.reactions if name in r.reactants or name in r.products]
 
+
+_EA_TO_KCAL = {"CAL/MOLE": 1e-3, "KCAL/MOLE": 1.0, "JOULES/MOLE": 1e-3 / 4.184,
+               "KJOULES/MOLE": 1 / 4.184, "KELVINS": R_KCAL, "EVOLTS": 23.0605}
+
+
+def _units(rest: str) -> tuple[str | None, str | None]:
+    """(Ea unit, A unit) named on a REACTIONS line, None where not named."""
+    ea = a = None
+    for tok in rest.upper().split():
+        if tok.startswith("KCAL"):
+            ea = "KCAL/MOLE"
+        elif tok.startswith("CAL"):
+            ea = "CAL/MOLE"
+        elif tok.startswith("KJOU"):
+            ea = "KJOULES/MOLE"
+        elif tok.startswith("JOUL"):
+            ea = "JOULES/MOLE"
+        elif tok.startswith("KELV"):
+            ea = "KELVINS"
+        elif tok.startswith("EVOL"):
+            ea = "EVOLTS"
+        elif tok.startswith("MOLECULE"):
+            a = "MOLECULES"
+        elif tok.startswith("MOLE"):
+            a = "MOLES"
+    return ea, a
+
+
+_AUX = re.compile(r"\b(PLOG|CHEB|LOW|HIGH|TROE|SRI|REV|TCHEB|PCHEB)\s*/([^/]*)/", re.I)
 
 _NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eEdD][-+]?\d+)?"
 _RXN_LINE = re.compile(rf"^(.*?=.*?)\s+({_NUM})\s+({_NUM})\s+({_NUM})\s*(?:!.*)?$")
@@ -131,6 +170,9 @@ def parse_chemkin(chem_path: str, thermo_path: str | None = None) -> Mechanism:
             if section == "THERMO":
                 continue
             if section == "REACTIONS":
+                ea, a = _units(rest)
+                mech.ea_unit = ea or mech.ea_unit
+                mech.a_unit = a or mech.a_unit
                 continue
         if section == "ELEMENTS":
             for tok in line.split():
@@ -304,6 +346,13 @@ def _parse_reactions(rxn_lines, mech: Mechanism) -> None:
         if not line or "=" not in line:
             if line.upper().startswith("DUP") and mech.reactions:
                 mech.reactions[-1].duplicate = True
+            elif mech.reactions:
+                for kw, body in _AUX.findall(line):
+                    try:
+                        vals = [_float(x) for x in body.split()]
+                    except ValueError:
+                        continue
+                    mech.reactions[-1].aux.setdefault(kw.upper(), []).append(vals)
             continue
         if "/" in line.split("=")[0] and not _RXN_LINE.match(line):
             continue

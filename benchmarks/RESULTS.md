@@ -53,6 +53,19 @@ remaining loss is "left open", not wrong answers. Group additivity is learned
 from other models' species, so it carries general thermochemistry from them,
 but it never matches a species' own polynomial.
 
+With no thermochemistry at all (`--no-thermo`, no library and no group
+additivity):
+
+| Mechanism | Mode | With thermochemistry | Without thermochemistry |
+|---|---|---|---|
+| USC Mech II | names | 106 / 2 / 2 | 92 / 8 / 10 |
+| USC Mech II | blind | 105 / 3 / 2 | 64 / 28 / 18 |
+| AramcoMech 1.3 | blind | 245 / 4 / 2 | 154 / 11 / 86 |
+
+In round 1 no reaction has all its other species known, so thermochemistry and
+names decide the first species and the reactions build on them. Without
+thermochemistry, blind USC gives 9 times as many wrong answers.
+
 ### Entropy and heat capacity
 
 Each candidate's S298 and Cp (300 to 1500 K) are predicted by group additivity
@@ -226,6 +239,17 @@ Building the thermo library exposed suspect entries in `RMG-models`:
 * `PCI2017/111-Jin`: `pC3H4` (propyne) is recorded as `[CH]C=C` (vinylcarbene)
   and carries propyne's thermo.
 * `PCI2013/411-Darcy`: `CC3H4` (cyclopropene) is recorded as `[CH]C=C`.
+* `PCI2015/0325-Nawdiyal`: `A2R5` carries the acenaphthylene polynomial that two
+  other models give to acenaphthylene, but is recorded as 1-ethynylnaphthalene;
+  `A2R5-` is recorded as an ethynylnaphthyl radical.
+* `IC4H8O` in 16 models (Nawdiyal, Malewicki, Darcy, Somers, Wang, n-Heptane and
+  others) is recorded as the diradical `[CH2]C(C)C[O]` with H298 = -31.5
+  kcal/mol. A diradical of that formula should be near +34 kcal/mol (isobutanol
+  -67.8 plus an O-H and a C-H bond energy, minus two H atoms). The value fits
+  2,2-dimethyloxirane, which two models (Malewicki 2013, Cai 2014) record for the
+  same polynomial. AramcoMech 1.3 forms it by `IC4H8 + HO2 = IC4H8O + OH` and by
+  `IC4H8O2H-T = IC4H8O + OH`, the usual QOOH route to a cyclic ether. The AramcoMech 1.3
+  answer key has the diradical too, so a correct epoxide would count as wrong.
 
 98 structures in the library have thermo values spread by more than
 15 kcal/mol across models, which is worth an audit pass

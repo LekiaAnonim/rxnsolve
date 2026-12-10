@@ -25,6 +25,7 @@ from .mcd import SPIN_NAME, lewis_set, spin_text
 
 MAX_REACTION_DIAGRAMS = 300     # on reactions.html
 DECISIVE_DIAGRAMS = 2           # solved diagrams per species page
+CANDIDATE_CARDS = 8             # candidate structures drawn per species page
 D_NONE = 5                      # display value for "more than 4 edits"
 NAME_REASONS = ("known name", "condensed formula", "LLNL naming pattern")
 
@@ -89,6 +90,16 @@ background:#fff;border:1px solid var(--ink);font-size:12px;font-weight:600;text-
 .legend{color:var(--muted);font-size:13px}
 .flagbox{border-left:3px solid var(--bad);background:var(--badbg);border-radius:6px;padding:12px 14px;margin:10px 0;font-size:14px}
 .crumb{font-size:13px;color:var(--muted);margin-bottom:10px}
+.thumb svg{display:block;max-height:56px;max-width:150px;width:auto;height:auto;margin-bottom:3px}
+.cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cand{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cand.win{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.cand .pic{height:120px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.cand .pic svg{max-height:120px;max-width:100%;width:auto;height:auto}
+.cand .p{margin:4px 0 8px;font-size:13px}
+.cand:not(.win) .bar i{background:var(--faint)}
+.cand .kv{font-size:12.5px;gap:1px 12px;grid-template-columns:minmax(0,1fr) auto}
+.cand .kv dd{text-align:right;font-variant-numeric:tabular-nums}.cand .legend{margin:8px 0 0;font-size:12px}
 footer{color:var(--faint);font-size:12px;margin-top:60px;border-top:1px solid var(--line);padding-top:12px}
 """ + SVG_CSS
 
@@ -225,6 +236,56 @@ def _reaction_card(sol, r, slugs, depth, draw=True):
 # ====================================================================
 # Species page
 # ====================================================================
+
+def _structure_svg(mol, title: str = "") -> str:
+    """The first Lewis structure of mol as SVG, or "" when it cannot be drawn."""
+    try:
+        structs = lewis_set(mol)
+        return lewis_svg(mol, structs[0], title=title) if structs else ""
+    except Exception:  # noqa: BLE001 - a drawing failure must not stop the report
+        return ""
+
+
+EVIDENCE_TERMS = (("structure plausibility", "log_prior"), ("name", "log_name"),
+                  ("thermochemistry (H298)", "log_thermo"), ("entropy and heat capacity", "log_scp"),
+                  ("reactions", "log_like"), ("kinetics", "log_kin"))
+
+
+def _candidates_html(ident, st, c) -> str:
+    """Drawn cards for the most probable candidates, with each evidence term."""
+    ranked = st.ranked()
+    if not ranked or (st.status == "known" and not st.audited):
+        return ""
+    shown = ranked[:CANDIDATE_CARDS]
+    terms = [t for t in EVIDENCE_TERMS if ident.use_names or t[1] != "log_name"]
+    win_label = {"identified": "chosen", "known": "given"}.get(st.status, "leading")
+    cards = []
+    for cand in shown:
+        win = c is not None and cand.key == c.key
+        rows = "".join(f"<dt>{label}</dt><dd>{getattr(cand, attr):+.1f}</dd>" for label, attr in terms)
+        if cand.dup_penalty:
+            rows += f"<dt>structure of another species</dt><dd>{-cand.dup_penalty:+.1f}</dd>"
+        srcs = ", ".join(sorted(s for s in cand.sources if s != "user"))
+        cards.append(
+            f"<div class='cand{' win' if win else ''}'>"
+            f"<div class='pic'>{_structure_svg(cand.mol, f'Candidate {cand.smiles}')}</div>"
+            f"<div class='mono'>{_e(cand.smiles)}</div>"
+            f"<div class='p'><span class='bar'><i style='width:{max(cand.posterior * 100, 0.5):.0f}%'></i></span>"
+            f"{cand.posterior:.2f}"
+            + (f" <span class='pill {st.status}'>{win_label}</span>" if win else "")
+            + "</div>"
+            f"<dl class='kv'>{rows}</dl>"
+            + (f"<p class='legend'>{_e(cand.thermo_note)}</p>" if cand.thermo_note else "")
+            + (f"<p class='legend'>from {_e(srcs)}</p>" if srcs else "")
+            + "</div>")
+    iso_note = next((n for n in st.notes if "isomer" in n), "")
+    head = (f"<h2>Candidates</h2><p class='legend'>{len(st.candidates)} structures were scored"
+            + (f" ({_e(iso_note)})" if iso_note else "")
+            + (f"; the {len(shown)} most probable are drawn" if len(st.candidates) > len(shown) else "")
+            + ". Each number is a log-likelihood term; the probability compares the sums, "
+              "and a higher sum is better.</p>")
+    return head + "<div class='cands'>" + "".join(cards) + "</div>"
+
 
 def species_page(ident, st, slugs) -> str:
     rx = {r.index: r for r in ident.mech.reactions}
@@ -372,7 +433,7 @@ def species_page(ident, st, slugs) -> str:
             + f" containing {_e(st.name)}</a></p>") if n_all else ""
     return (head + flag_html + "<div class='grid2' style='margin-top:22px'><div>" + "".join(left) + "</div><div>"
             "<h2 style='margin-top:0'>Why this structure</h2>" + "".join(chain) + "</div></div>"
-            + "".join(solved) + more)
+            + _candidates_html(ident, st, c) + "".join(solved) + more)
 
 
 def _scp_html(ident, st, c) -> str:
@@ -469,6 +530,8 @@ def write_site(ident, out_dir: str, title: str = "Species identification", input
     for st in sorted(species, key=lambda s: (s.name not in flagged, order.get(s.status, 9), -s.confidence)):
         c = st.chosen
         smi = c.smiles if c else (st.ranked()[0].smiles + " ?" if st.candidates else "–")
+        shown = c if c is not None else (st.ranked()[0] if st.candidates else None)
+        pic = _structure_svg(shown.mol, f"Structure of {st.name}") if shown is not None else ""
         if st.status == "known" and not st.audited:
             prob = "<span class='muted'>given</span>"
         elif st.status == "no-formula":
@@ -481,7 +544,8 @@ def write_site(ident, out_dir: str, title: str = "Species identification", input
         key = f"{st.name} {st.formula_str} {smi}".lower()
         b.append(f"<tr data-k='{_e(key)}' data-s='{st.status}'><td>{_species_link(st.name, slugs, 0)}</td>"
                  f"<td class='mono'>{_e(st.formula_str)}</td><td><span class='pill {pill_cls}'>{pill_txt}</span></td>"
-                 f"<td class='mono'>{_e(smi)}</td><td>{prob}</td><td class='small muted'>{_e(st.method)}</td></tr>")
+                 f"<td>{('<div class=thumb>' + pic + '</div>') if pic else ''}<span class='mono'>{_e(smi)}</span></td>"
+                 f"<td>{prob}</td><td class='small muted'>{_e(st.method)}</td></tr>")
     b.append("</tbody></table></div>")
     with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as fh:
         fh.write(_page(title, "".join(b), "overview", 0, model, INDEX_JS))

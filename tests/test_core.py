@@ -422,6 +422,72 @@ class TestThermoFallback(unittest.TestCase):
         self.assertIn("not found", ident.thermo_info)
 
 
+class TestLibraryFewRecords(unittest.TestCase):
+    """A structure with 1 or 2 library records uses them, not group additivity.
+
+    GRI-Mech HCNO (H298 38.4) was identified as the ring C1=NO1: group additivity
+    put fulminic acid at 17.5 kcal/mol, although two other models give 40.1 and 40.9.
+    """
+
+    def _model(self, hs):
+        from rxnsolve.thermo import GroupAdditivity, ThermoModel
+        m = S("C#[N+][O-]")
+        recs = [{"model": f"M{i}", "name": "HCNO", "smiles": "[CH-]=[N+]=O",
+                 "key": m.constitution_key(), "mult": 1, "formula": m.formula_string(),
+                 "h298": h, "s298": 53.0, "cp": None} for i, h in enumerate(hs)]
+        return ThermoModel({"records": recs}, ga=GroupAdditivity.load()), m
+
+    def test_two_records_are_used(self):
+        model, m = self._model([40.08, 40.88])
+        ll, dh, note = model.log_likelihood(m, m.constitution_key(), 38.4, 53.8)
+        self.assertIn("closest of 2 records", note)
+        self.assertLess(dh, 3.0)
+        self.assertGreater(ll, -1.0)
+
+    def test_far_record_never_weakens_group_additivity(self):
+        # USC aC3H4: two carbene records 20 kcal/mol off (one a misidentified
+        # propyne) must not soften the group-additivity penalty
+        model, m = self._model([60.0])
+        ga_only, _ = self._model([])
+        ll, _, note = model.log_likelihood(m, m.constitution_key(), 38.4, 53.8)
+        ll_ga, _, _ = ga_only.log_likelihood(m, m.constitution_key(), 38.4, 53.8)
+        self.assertIn("group additivity", note)
+        self.assertEqual(ll, ll_ga)
+
+    def test_copy_of_the_polynomial_is_a_vote_not_an_estimate(self):
+        model, m = self._model([38.4, 70.0])
+        ga_only, _ = self._model([])
+        # the copy is 1 of 1 matching records here, so it wins as a vote
+        ll, _, note = model.log_likelihood(m, m.constitution_key(), 38.4, 53.0)
+        self.assertIn("thermo library match", note)
+        # with a different S298 it is not a copy and counts as a close estimate
+        ll2, _, note2 = model.log_likelihood(m, m.constitution_key(), 38.4, 60.0)
+        self.assertIn("closest of 2 records", note2)
+        self.assertGreater(ll2, ga_only.log_likelihood(m, m.constitution_key(), 38.4, 60.0)[0])
+
+    def test_outvoted_record_is_not_an_estimate(self):
+        # one model files a polynomial under C#[N+][O-] that five models give to
+        # HNCO: a likely misidentification, so it cannot support C#[N+][O-]
+        from rxnsolve.thermo import GroupAdditivity, ThermoModel
+        m, other = S("C#[N+][O-]"), S("N=C=O")
+        rec = lambda mol, i: {"model": f"M{i}", "name": "X", "smiles": "x", "key": mol.constitution_key(),
+                              "mult": 1, "formula": mol.formula_string(), "h298": 39.0, "s298": 54.0, "cp": None}
+        ga_only, _ = self._model([])
+        ll_ga = ga_only.log_likelihood(m, m.constitution_key(), 38.4, 60.0)[0]
+        for n_other in (5, 2):      # 1 of 6, and 1 of 3 (Chernov A2R5: above the 25% vote share)
+            recs = [rec(m, 0)] + [rec(other, i) for i in range(1, n_other + 1)]
+            model = ThermoModel({"records": recs}, ga=GroupAdditivity.load())
+            ll, _, note = model.log_likelihood(m, m.constitution_key(), 38.4, 60.0)
+            self.assertIn("group additivity", note)
+            self.assertEqual(ll, ll_ga)
+
+    def test_three_far_records_keep_the_full_penalty(self):
+        model, m = self._model([60.0, 60.5, 61.0])
+        ll, _, note = model.log_likelihood(m, m.constitution_key(), 38.4, 53.8)
+        self.assertIn("median of 3", note)
+        self.assertLess(ll, -5.0)
+
+
 KIN_MECH = """ELEMENTS H C END
 SPECIES PENT H H2 SIB X END
 THERMO ALL

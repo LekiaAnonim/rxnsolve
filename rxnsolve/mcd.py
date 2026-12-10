@@ -946,9 +946,19 @@ def classify(sol: ReactionSolution) -> str:
     if nb == 1 and nf == 1:
         if nr == 2 and np_ == 2:
             if moved_h:
+                # an abstraction forms an X-H bond; OH + C3H8 -> C3H7OH + H
+                # moves an H too, but the new bond is C-O: the H is displaced
+                if not h_involved(sol.formed):
+                    return "substitution (H displaced)"
                 return "disproportionation" if pi_up else "H-abstraction"
             if sol.moved:
-                return f"{sol.moved[0]['atoms']}-atom transfer"
+                # a transferred group forms the new bond (CH3OO + OH -> CH3OH + O2);
+                # a displaced one only leaves (H + C3H7OH -> C3H8 + OH, ipso
+                # H + propene -> C2H4 + CH3)
+                m = sol.moved[0]
+                if not set(m["indices"]) & {a for e in sol.formed for a in e}:
+                    return f"substitution ({m['atoms']} displaced)"
+                return f"{m['atoms']}-atom transfer"
             return "metathesis"
         if nr == 1 and np_ == 1:
             if moved_h or h_involved(sol.broken) and h_involved(sol.formed):

@@ -88,7 +88,8 @@ ALIASES = {
     "N2H4": "NN", "H2NN": "[N-]=[NH2+]", "CN": "[C]#N", "HCN": "C#N", "HNC": "[C-]#[NH+]",
     "H2CN": "C=[N]", "HCNN": "[CH]=[N+]=[N-]", "HCNO": "C#[N+][O-]", "HOCN": "N#CO",
     "HNCO": "N=C=O", "NCO": "[N]=C=O", "CH3CN": "CC#N", "CH2CN": "[CH2]C#N",
-    "NO3": "[O][N+](=O)[O-]", "HNO3": "O[N+](=O)[O-]",
+    "NO3": "[O][N+](=O)[O-]", "HNO3": "O[N+](=O)[O-]", "HONO2": "O[N+](=O)[O-]",
+    "H2NO": "N[O]", "HNNO": "[O]N=N", "CHNNO": "[O]N=N", "THNNO": "[O]N=N",
     "CH3NO2": "C[N+](=O)[O-]", "CH3ONO": "CON=O", "CH3NO": "CN=O",
     # sulfur / halogen
     "SO2": "O=S=O", "SO": "[S]=O", "H2S": "S", "HS": "[SH]", "S": "[S]", "SO3": "O=S(=O)=O",

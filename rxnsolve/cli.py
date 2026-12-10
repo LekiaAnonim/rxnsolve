@@ -6,6 +6,9 @@
     python -m rxnsolve lewis    "C=C[CH2]" [--svg allyl.svg]
     python -m rxnsolve isomers  C3H6O
     python -m rxnsolve build-thermo --models ../RMG-models
+    python -m rxnsolve predict  "CCC" "[OH]" [--break 2] [--all]
+    python -m rxnsolve fit-barriers --models ../RMG-models
+    python -m rxnsolve pathways mech.yaml --target NO N2O --fuel NH3 [--phi ...] [--pressure ...] [--lean ...]
     python -m rxnsolve serve --models ../RMG-models     # web app on http://127.0.0.1:8770
 """
 
@@ -123,6 +126,78 @@ def cmd_build_thermo(a):
     print(f"group values -> {GA_FILE}")
 
 
+def cmd_predict(a):
+    from .barriers import load_rules
+    from .predict import channel_table, predict
+
+    rules = load_rules()
+    if rules is None:
+        sys.exit("no barrier rules (data/barrier_rules.json): run  python -m rxnsolve fit-barriers")
+    chs = predict(a.reactants, max_break=a.max_break, max_form=a.max_form, rules=rules)
+    rated = [c for c in chs if c.log_k is not None]
+    shown = chs if a.all else rated
+    print(f"{' + '.join(a.reactants)}: {len(chs)} elementary channels "
+          f"(<= {a.max_break} bonds broken, <= {a.max_form} formed), {len(rated)} with a rate "
+          f"(source: exact corpus rate, else rules from {rules['n_reactions']} reactions); k at {rules['t_ref']:.0f} K, "
+          f"{'s-1' if len(a.reactants) == 1 else 'cm3 mol-1 s-1'}")
+    print(channel_table(shown, a.top))
+    if len(chs) > len(rated):
+        print("branching is shared among the channels with a rate only")
+    if not a.all and len(chs) > len(rated):
+        print(f"({len(chs) - len(rated)} channels without a rate: no precedent or 3+ fragments; --all lists them)")
+
+
+def _case(text: str) -> tuple:
+    """PHI:P[:TAU[:PHI_LEAN[:TAU_LEAN]]] (atm, s); a missing value is the first one scanned."""
+    parts = tuple(float(x) for x in text.split(":"))
+    return parts if len(parts) > 1 else (parts[0], 1.0)
+
+
+def cmd_pathways(a):
+    import json
+    from .pathways import analyze, report
+
+    try:
+        res = analyze(a.mechanism, a.target, a.fuel, a.oxidizer, phis=a.phi, pressures=a.pressure,
+                      t_in=a.t_in, tau=a.tau, at=[_case(c) for c in a.at] if a.at else None, bonds=a.bonds,
+                      smiles_file=a.smiles, thermo_file=a.thermo,
+                      sens_at=_case(a.sens_at) if a.sens_at else None, do_sens=not a.no_sens,
+                      max_sens=a.max_sens, top=a.top, lean=a.lean, lean_tau=a.lean_tau, t_air=a.air_t)
+    except RuntimeError as e:
+        sys.exit(str(e))
+    print(report(res, a.top))
+    if a.json:
+        with open(a.json, "w") as fh:
+            json.dump(res, fh, indent=1, default=float)
+        print(f"\nresults -> {a.json}")
+
+
+def cmd_fit_barriers(a):
+    import json
+    from .barriers import CORPUS_FILE, RULES_FILE, annotate_all, collect, corpus_table, cross_validate, \
+        fit_rules, save_corpus_table, save_rules, validation_text
+
+    print(f"collecting reactions from {a.models} ...")
+    corpus = collect(a.models, workers=a.workers, verbose=not a.quiet)
+    print(f"{corpus['n_records']} reaction records from {corpus['n_models']} models, "
+          f"{len(corpus['reactions'])} distinct; skipped: {corpus['skips']}")
+    print("solving each distinct reaction ...")
+    annotate_all(corpus["reactions"], workers=a.workers, verbose=not a.quiet)
+    if a.corpus:
+        with open(a.corpus, "w") as fh:
+            json.dump(corpus, fh)
+        print(f"corpus -> {a.corpus}")
+    v = cross_validate(corpus["reactions"])
+    print(validation_text(v))
+    rules = fit_rules(corpus["reactions"])
+    rules.update({"n_models": corpus["n_models"], "n_records": corpus["n_records"], "validation": v})
+    save_rules(rules)
+    print(f"{len(rules['rules'])} rule groups -> {RULES_FILE}")
+    table = corpus_table(corpus["reactions"])
+    save_corpus_table(table)
+    print(f"{len(table)} exact corpus rates -> {CORPUS_FILE}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rxnsolve", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -167,6 +242,47 @@ def main(argv=None):
     p = sub.add_parser("build-thermo", help="build the thermo library from identified models")
     p.add_argument("--models", required=True)
     p.add_argument("-q", "--quiet", action="store_true")
+    p = sub.add_parser("predict", help="channels open to reactants, ranked by rate (barrier rules)")
+    p.add_argument("reactants", nargs="+", help="one SMILES per reactant")
+    p.add_argument("--break", dest="max_break", type=int, default=1, help="bonds broken, at most (default 1)")
+    p.add_argument("--form", dest="max_form", type=int, default=1, help="bonds formed, at most (default 1)")
+    p.add_argument("--top", type=int, default=None, help="show only the first N channels")
+    p.add_argument("--all", action="store_true", help="also list channels without a rate")
+    p = sub.add_parser("pathways", help="what makes and destroys a species in a stirred reactor, "
+                                        "which bonds decide it, and what moves it (needs Cantera)")
+    p.add_argument("mechanism", help="Cantera YAML, or CHEMKIN (converted with ck2yaml)")
+    p.add_argument("--thermo", help="CHEMKIN thermo file, when the mechanism file has none")
+    p.add_argument("--target", nargs="+", required=True, help="species to follow, e.g. NO N2O")
+    p.add_argument("--fuel", required=True, help='fuel species, e.g. NH3 or "NH3:0.7, H2:0.3"')
+    p.add_argument("--oxidizer", default="O2:1, N2:3.76", help='default "O2:1, N2:3.76" (air)')
+    p.add_argument("--phi", nargs="+", type=float,
+                   help="equivalence ratios to scan (default 0.6 to 1.4; with --lean, "
+                        "the rich stage's, default 1.0 to 1.4)")
+    p.add_argument("--pressure", nargs="+", type=float, default=[1.0], help="pressures to scan, atm")
+    p.add_argument("--t-in", type=float, default=600.0, help="inlet temperature, K (default 600)")
+    p.add_argument("--tau", nargs="+", type=float, default=[0.01],
+                   help="residence times to scan, s (default 0.01)")
+    p.add_argument("--lean", nargs="+", type=float,
+                   help="add a lean stage: oxidizer is added to the rich outlet until the whole "
+                        "mixture has this equivalence ratio (one or more to scan)")
+    p.add_argument("--lean-tau", nargs="+", type=float, default=[0.01],
+                   help="residence times of the lean stage to scan, s (default 0.01)")
+    p.add_argument("--air-t", type=float, help="temperature of the added oxidizer, K (default: --t-in)")
+    p.add_argument("--at", nargs="+", help="PHI:P[:TAU] cases for budgets, fates and bonds; with --lean "
+                                           "PHI:P[:TAU[:PHI_LEAN[:TAU_LEAN]]] (default: where the first "
+                                           "target peaks and the richest; with --lean, its lowest and highest)")
+    p.add_argument("--bonds", nargs="+", help="bond types to follow, e.g. N-O N-N (default: from the targets)")
+    p.add_argument("--smiles", help="NAME SMILES file for species the name table does not know")
+    p.add_argument("--sens-at", help="a case as in --at for sensitivities (default: the first --at case)")
+    p.add_argument("--no-sens", action="store_true", help="skip the sensitivities")
+    p.add_argument("--max-sens", type=int, default=400, help="reactions to perturb, at most (default 400)")
+    p.add_argument("--top", type=int, default=6, help="lines per list (default 6)")
+    p.add_argument("--json", help="also write the results to this JSON file")
+    p = sub.add_parser("fit-barriers", help="fit barrier rules from identified models")
+    p.add_argument("--models", required=True, help="RMG-models layout: folders with SMILES.txt")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--corpus", help="also save the solved reaction corpus (JSON) here")
+    p.add_argument("-q", "--quiet", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "identify":
         cmd_identify(a)
@@ -183,6 +299,12 @@ def main(argv=None):
         serve(a.models, a.runs, port=a.port)
     elif a.cmd == "build-thermo":
         cmd_build_thermo(a)
+    elif a.cmd == "predict":
+        cmd_predict(a)
+    elif a.cmd == "fit-barriers":
+        cmd_fit_barriers(a)
+    elif a.cmd == "pathways":
+        cmd_pathways(a)
 
 
 if __name__ == "__main__":

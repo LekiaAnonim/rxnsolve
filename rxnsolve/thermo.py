@@ -38,6 +38,18 @@ GA_FILE = os.path.join(DATA_DIR, "group_additivity.json")
 SCP_FILE = os.path.join(DATA_DIR, "entropy_cp_additivity.json")
 SIGMA_S = 2.0    # cal/mol/K: held-out S298 error median 1.1, mean 2.1
 SIGMA_CP = 1.0   # cal/mol/K: held-out Cp error median 0.4-0.65 over 300-1500 K
+# Library H298 of the same structure in other models. One model's value against
+# the median of the other models' values (18,500 pairs, copies excluded): median
+# 1.6, 68th percentile 2.5, 90th percentile 9.0 kcal/mol. With 3 or more records
+# the median removes one bad record. With 1 or 2 records, about 10% are far off
+# (often a misidentification in their own model), so such records can support a
+# candidate but never penalize it more than group additivity does.
+SIGMA_LIB_H = 2.5
+# a record within these limits is a copy of the mechanism's polynomial: a vote
+VOTE_DH = 0.6    # kcal/mol
+VOTE_DS = 1.2    # cal/mol/K
+# a structure needs this share of the matching records to win the vote
+VOTE_SHARE = 0.25
 
 
 # ====================================================================
@@ -410,7 +422,7 @@ class ThermoModel:
         return best
 
     def thermo_votes(self, formula: str, h: float, s: float | None,
-                     dh: float = 0.6, ds: float = 1.2) -> Counter:
+                     dh: float = VOTE_DH, ds: float = VOTE_DS) -> Counter:
         """Same-formula library records whose thermo matches (h, s), per structure.
 
         A structure seen with this thermo in 70 models outvotes one seen in a
@@ -446,7 +458,7 @@ class ThermoModel:
         votes = self.thermo_votes(mol.formula_string(), h_mech, s_mech)
         total = sum(votes.values())
         share = votes.get(key, 0) / total if total else 0.0
-        if share >= 0.25:
+        if share >= VOTE_SHARE:
             return 3.0 * share, 0.0, (f"thermo library match: {votes[key]} of {total} records "
                                      f"with this thermo have this structure")
         med = self.library_median(key)
@@ -455,12 +467,38 @@ class ThermoModel:
             note = f"library H298 (median of {len(self.by_key[key])}) differs by {dh:+.1f} kcal/mol"
             if share > 0:
                 note += f"; minority match ({votes[key]} of {total} records)"
-            return _robust(dh, 2.5), abs(dh), note
+            return _robust(dh, SIGMA_LIB_H), abs(dh), note
         pred = self.ga.predict(mol)
         dh = pred - h_mech
         sigma = max(3.0, self.ga.rms * 0.8)
-        return _robust(dh, sigma), abs(dh), \
-            f"group additivity H298 {pred:.1f} vs mechanism {h_mech:.1f} ({dh:+.1f})"
+        ll = _robust(dh, sigma)
+        note = f"group additivity H298 {pred:.1f} vs mechanism {h_mech:.1f} ({dh:+.1f})"
+        # 1 or 2 records: keep the best of group additivity and each record, so the
+        # candidate is penalized only when no estimate agrees with the mechanism.
+        # Copies of this mechanism's polynomial are votes (above), not estimates.
+        # A record is outvoted when more models give its polynomial to another
+        # structure: a likely misidentification in its own model (USC aC3H4:
+        # Jin's propyne and Darcy's cyclopropene filed as [CH]C=C; Chernov A2R5:
+        # Nawdiyal's acenaphthylene filed as 1-ethynylnaphthalene).
+        formula = mol.formula_string()
+        own = []
+        for h_rec, s_rec in self.by_key.get(key, ()):
+            if abs(h_rec - h_mech) <= VOTE_DH and (s_mech is None or abs(s_rec - s_mech) <= VOTE_DS):
+                continue
+            v = self.thermo_votes(formula, h_rec, s_rec)
+            if max((c for k, c in v.items() if k != key), default=0) > v.get(key, 0):
+                continue
+            own.append(h_rec)
+        if own:
+            h_lib = min(own, key=lambda h: abs(h - h_mech))
+            ll_lib = _robust(h_lib - h_mech, SIGMA_LIB_H)
+            if ll_lib > ll:
+                n = len(self.by_key[key])
+                what = "1 record" if n == 1 else f"closest of {n} records"
+                return ll_lib, abs(h_lib - h_mech), \
+                    (f"library H298 ({what}) differs by {h_lib - h_mech:+.1f} kcal/mol; "
+                     f"group additivity {pred:.1f}")
+        return ll, abs(dh), note
 
 
 def _robust(dh: float, sigma: float, eps: float = 0.005) -> float:

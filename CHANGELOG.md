@@ -3,6 +3,59 @@
 ## Unreleased
 
 ### Added
+- `pathways` command (`pathways.py`, needs Cantera). For a mechanism, a fuel and
+  target species it runs an adiabatic perfectly stirred reactor and reports the
+  targets over equivalence ratio, pressure and residence time next to HP
+  equilibrium, the
+  reactions that make and destroy each target, where the fuel's atoms end up,
+  which reactions form and break each bond type (Cantera rates times the bonds
+  broken and formed in each reaction's atom map), and each target's sensitivity
+  to every rate and to each species' H298, with the temperature change. CHEMKIN
+  input is converted with ck2yaml. Detail and sensitivity cases are PHI:P or
+  PHI:P:TAU. Results can be written as JSON. With `--lean`, a rich stirred
+  reactor is followed by oxidizer added up to an overall lean equivalence ratio
+  and a lean stirred reactor (`--lean-tau`, `--air-t`). Each stage gets its own
+  budgets, fuel fate and bond fluxes, and the sensitivities are of the lean
+  outlet with the temperature change of both stages.
+- Name table: H2NO, HONO2 and HNNO (also cHNNO and tHNNO).
+- Forward prediction (`predict.py`, `python -m rxnsolve predict`). From reactants
+  alone it lists every elementary channel of at most 1 (or 2) bonds broken and
+  1 formed, where each new bond has an electron on both ends (radical site,
+  bond broken in the same step, or pi bond). Products need a valid Lewis
+  structure and plausible connectivity. Each channel gets dH298, dS298, spin
+  check, transition-state ring size, degeneracy, Ea and log10 k at 1000 K, and a
+  branching fraction. Library thermo is the median of the records with the same
+  structure and spin (singlet CH2 102.5 and triplet CH2 93.5 kcal/mol, where a
+  structure-only median gave 94.6 to both; singlet O2 22.6). Group additivity is
+  not used for a carbene or nitrene centre that the library does not contain,
+  because it has no values for one: 2-butylidene came out near butane, and
+  sec-butyl + O2 -> 2-butylidene + HO2 got dH -6.2 kcal/mol and a rate. Such a
+  channel is now listed without dH and without a rate.
+- Barrier rules learned from RMG-models (`barriers.py`, `python -m rxnsolve
+  fit-barriers`, `data/barrier_rules.json`). 155,631 reaction records from 333
+  folders become 28,027 distinct reactions in the exothermic direction, turned
+  around with each mechanism's own Kc. Species are keyed by structure and spin.
+  A structure written closed-shell is a singlet, so O=O (named O2X, H298 23
+  kcal/mol, in two models) is singlet O2 and [O][O] is ground-state O2. A
+  species whose H298 is more than 15 kcal/mol from the other models' median for
+  the same structure (excited OH* and CH*, solid carbon written [C], wrong
+  SMILES) has its reactions dropped, 1,232 records. Evans-Polanyi rules are fitted by class,
+  ring size and reaction centre at three levels with shrinkage. A rate needs
+  precedent at the reaction-centre level from at least 3 consistent reactions.
+  Cross-validated log10 k MAE is 0.67 (median 0.34) at 89% coverage. The
+  fastest of competing unimolecular channels is ranked first in 77% of cases,
+  against 37% by reaction enthalpy alone.
+- `predict` uses the exact corpus rate (median over the mechanisms that contain
+  the reaction, `data/corpus_rates.json.gz`) before the rules. A reaction with
+  a one-of-a-kind centre had no rule: H + O2 -> OH + O, in 107 mechanisms, got
+  no rate. NH3 + OH was 0.9 decades low from its family rule.
+- `predict` generates the closed-shell steps of singlet carbenes and nitrenes:
+  insertion into a sigma bond and addition across a pi bond.
+- `predict` keeps a charge-separated product only if a mechanism in the thermo
+  library contains it (CO, NO2, N2O, O3 stay; carbonyl oxides go).
+- CHEMKIN parser keeps the units of the REACTIONS line (`Mechanism.ea_unit`,
+  `a_unit`, `ea_kcal()`) and the PLOG, LOW, HIGH, TROE, SRI, REV and CHEB lines
+  of each reaction (`Reaction.aux`). Existing fields are unchanged.
 - Entropy and heat-capacity evidence. Each candidate's S298 and Cp (300 to
   1500 K) are predicted by group additivity plus R ln(2S+1) and compared with
   the species' own thermo card. Fitted values ship in
@@ -40,6 +93,14 @@
   which never finish.
 
 ### Fixed
+- Reaction class: a group that leaves without forming the new bond was called
+  transferred (OH + C3H8 -> C3H7OH + H was "H-abstraction", H + C3H7OH ->
+  C3H8 + OH was "HO-atom transfer", ipso H + propene -> C2H4 + CH3 was
+  "CH3-atom transfer"). These are now "substitution (X displaced)". Only report
+  labels change; identification scores do not use the class.
+- Tied minimum-edit atom maps are chosen the same way every time for barrier
+  rules: new bonds first join different molecules, then sit on radical or pi
+  atoms.
 - Memory: the bond-deletion cache and the side-state cache had no limit. On
   Narayanaswamy a run reached 14 GB in 200 s and 18 GB later, and parallel runs
   filled swap. Both caches now drop the least recently used entries (at most
