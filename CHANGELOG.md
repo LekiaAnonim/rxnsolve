@@ -195,6 +195,12 @@
 - Uniqueness compared spin as written, so a radical given in SMILES.txt and the
   same radical found by the engine counted as different species. It now
   compares the stated spin or the Lewis ground state.
+- `mcd.lewis_set` reused a cached Lewis structure for a molecule with the same
+  constitution, spin and bond index pairs but a different element order. An
+  [OH] made as H-O by `predict` (from CH4 + O) then gave a later [OH] reactant
+  its radical on H, and CH4 + OH lost its H-abstraction channel. The element
+  order is now part of the cache key. The corpus annotations behind the barrier
+  rules do not change (1,500 reactions from four models compared).
 
 ## 2026-11-17
 

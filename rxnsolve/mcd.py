@@ -672,7 +672,9 @@ _LEWIS_CACHE: dict[tuple, list[LewisStructure]] = {}
 
 
 def lewis_set(mol: Molecule) -> list[LewisStructure]:
-    k = (mol.constitution_key(), mol.multiplicity)
+    # cached structures are indexed by atom; the element order is part of the key, because
+    # [OH] made as O-H and as H-O have the same constitution and the same bond (0, 1)
+    k = (mol.constitution_key(), mol.multiplicity, tuple(a.element for a in mol.atoms))
     hit = _LEWIS_CACHE.get(k)
     if hit is not None and _same_layout(hit, mol):
         return hit

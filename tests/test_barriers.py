@@ -299,6 +299,18 @@ class TestPredict(unittest.TestCase):
         self.assertTrue(nh2.source.startswith("corpus"))
         self.assertAlmostEqual(nh2.log_k, 12.29, delta=0.1)
 
+    def test_channels_do_not_depend_on_earlier_calls(self):
+        # CH4 + O makes [OH] with H before O; a cached Lewis structure of that layout once put
+        # the radical of a later [OH] reactant on H, and CH4 + OH lost its H-abstraction channel
+        from rxnsolve.mcd import lewis_set
+        from rxnsolve.predict import predict
+        predict(["C", "[O]"], rules=self.rules, corpus={})
+        chs = [c for c in predict(["C", "[OH]"], rules=self.rules, corpus={}) if c.log_k is not None]
+        self.assertIn("[CH3] + O", [c.smiles for c in chs])
+        oh = parse_smiles("[OH]")
+        o = [i for i, a in enumerate(oh.atoms) if a.element == "O"][0]
+        self.assertEqual(lewis_set(oh)[0].radicals[o], 1)
+
     def test_o2_product_is_triplet(self):
         from rxnsolve.predict import predict
         diss = [c for c in predict(["CCO[O]"], rules=self.rules) if "O=O" in c.smiles or "[O][O]" in c.smiles]
