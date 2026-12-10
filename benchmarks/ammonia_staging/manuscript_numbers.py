@@ -8,13 +8,13 @@ mechanisms that are not drawn separately in the figures (figure_colours.OUTLIERS
 import json
 import math
 import pathlib
-import re
 import statistics
 import sys
 
 from scipy.stats import spearmanr
 
 from figure_colours import OUTLIERS
+from naming import RADICALS, canon, mechanism_labels, oxidizing_radical, pairing_radical
 
 HERE = pathlib.Path(__file__).parent
 SCAN = json.load(open(HERE / "data" / "staged_scan.json"))
@@ -34,24 +34,6 @@ def best(r, p):
 
 def at_phi(r, p, phi):
     return next(c for c in r["cases"] if c["p"] == p and abs(c["phi"] - phi) < 1e-9)
-
-
-def side(s):
-    s = re.sub(r"\(\+[^)]*\)", "", s.upper())
-    out = []
-    for t in s.split("+"):
-        t = t.strip()
-        if not t or t == "M":
-            continue
-        m = re.match(r"^(\d+)\s*(.*)$", t)
-        n, sp = (int(m.group(1)), m.group(2)) if m else (1, t)
-        out += [sp] * n
-    return tuple(sorted(out))
-
-
-def canon(eq):
-    a, b = re.split(r"<=>|=>|=", eq, maxsplit=1)
-    return frozenset([side(a), side(b)])
 
 
 def main():
@@ -105,7 +87,27 @@ def main():
         cov = sum((u - mf) * (v - ms) for u, v in zip(lf, ls)) / len(lf)
         vy, vf, vs = statistics.pvariance(ly), statistics.pvariance(lf), statistics.pvariance(ls)
         rich_ox = [sum(v for k, v in x["decided_in"].items() if k == "rich, to O") / x["oxidized"] for x in a]
-        air = [(c["NOx_share_mass_balance"] - c["atoms"]["to_NO"]) / c["NOx_share_mass_balance"] for _, c in crow]
+        air = [c["air"]["to_NO_per_fuel_N"] / c["NOx_share_mass_balance"] for _, c in crow]
+        # radicals: share of fuel N oxidized by each, and oxidized N paired by each per N leaving as NO
+        ox_by, red_by = {k: [] for k in RADICALS + ("other",)}, {k: [] for k in RADICALS + ("other",)}
+        for x in a:
+            o = dict.fromkeys(ox_by, 0.0)
+            for d in x["oxidations"]:
+                o[oxidizing_radical(d["reaction"])] += d["share"]
+            o["other"] += x["oxidized"] - sum(o.values())
+            q = dict.fromkeys(red_by, 0.0)
+            for d in x["pair_bonds"]:
+                if d["oxidized"]:
+                    q[pairing_radical(d["reaction"])] += d["share"]
+            q["other"] += x["oxidized_then_paired"] - sum(q.values())
+            for k in ox_by:
+                ox_by[k].append(o[k])
+                red_by[k].append(q[k] / x["to_NO"])
+        total = [sum(red_by[k][m] for k in red_by) for m in range(len(a))]
+        mt = statistics.mean(total)
+        vt = statistics.pvariance(total)
+        cov_share = {k: sum((v - statistics.mean(red_by[k])) * (t - mt) for v, t in zip(red_by[k], total))
+                     / len(total) / vt for k in red_by}
         rich_only = [c["atoms_rich_only"] for _, c in crow]
         lean_added = [c["atoms"]["to_NO"] - c["atoms_rich_only"]["to_NO"] for _, c in crow]
         # first N-O bonds by reaction (share of the oxidized fuel N), median over mechanisms
@@ -145,6 +147,14 @@ def main():
             "untracked_steps": rng([x["untracked_steps"] for x in a]),
             "untracked_zero": sum(1 for x in a if x["untracked_steps"] < 1e-9),
             "air_share_of_NOx": rng(air),
+            "oxidized_by_radical": {k: rng(v) for k, v in ox_by.items()},
+            "oxidized_by_radical_share_of_oxidized": {k: rng([u / x["oxidized"] for u, x in zip(v, a)])
+                                                     for k, v in ox_by.items()},
+            "reduced_per_NO": rng(total),
+            "reduced_per_NO_by_radical": {k: rng(v) for k, v in red_by.items()},
+            "reduced_per_NO_spread_share": cov_share,
+            "reduced_per_NO_spearman_with_yield": float(spearmanr(total, [x["to_NO"] for x in a])[0]),
+            "reduced_share_of_oxidized": rng([x["oxidized_then_paired"] / x["oxidized"] for x in a]),
             "rich_only_to_NO": rng([x["to_NO"] for x in rich_only]),
             "rich_only_survival": rng([x["survival"] for x in rich_only]),
             "lean_added_to_NO": rng(lean_added),
@@ -152,14 +162,37 @@ def main():
             "first_NO_bond_by_reaction_median_share": first_no,
             "first_NN_bond_by_reaction_median_share_of_fuel_N": first_nn,
             "untracked_max_mechanism": max(((x["untracked_steps"], f) for (f, _), x in zip(crow, a)))[1],
+            "n_states_all": rng([c["atoms"]["n_states"] for _, c in rows]),
+            "oxidized_max_over_min": max(x["oxidized"] for x in a) / min(x["oxidized"] for x in a),
+            "survival_max_over_min": max(x["survival"] for x in a) / min(x["survival"] for x in a),
         }
         for f in OUTLIERS:
             c = next(c for g, c in rows if g == f)
             atoms[str(p)][f] = {"oxidized": c["atoms"]["oxidized"], "survival": c["atoms"]["survival"],
                                 "to_NO": c["atoms"]["to_NO"],
-                                "air_share_of_NOx": (c["NOx_share_mass_balance"] - c["atoms"]["to_NO"])
-                                / c["NOx_share_mass_balance"]}
+                                "air_share_of_NOx": c["air"]["to_NO_per_fuel_N"] / c["NOx_share_mass_balance"],
+                                "reduced_per_NO": c["atoms"]["oxidized_then_paired"] / c["atoms"]["to_NO"],
+                                "air_oxidations": c["air"]["oxidations"]}
     out["atoms"] = atoms
+
+    # the fuel and air chains against the reactor's mass balance, and the rate terms with negative A
+    cl, moved = [], {}
+    for r in ATOMS:
+        for c in r["cases"]:
+            mb = c["NOx_share_mass_balance"]
+            cl.append(abs((c["atoms"]["to_NO"] + c["air"]["to_NO_per_fuel_N"]) / mb - 1))
+            sep = c["to_NO_terms_separate"] / c["atoms"]["to_NO"]
+            if abs(sep - 1) > 1e-3:
+                moved.setdefault(r["folder"], {})[str(c["p"])] = 1 - sep
+    out["closure_max_relative_error"] = max(cl)
+    out["negative_A"] = {
+        "mechanisms_with_N_steps": sorted(r["folder"] for r in ATOMS if r["N_reactions_negative_A"]),
+        "steps": {r["folder"]: r["N_reactions_negative_A"] for r in ATOMS if r["N_reactions_negative_A"]},
+        "fuel_NO_lost_when_terms_separate": moved,
+        "n_mechanisms_affected": len(moved),
+        "n_core_affected": sum(1 for f in moved if f not in OUTLIERS),
+        "core_loss_range": {p: rng([v[p] for f, v in moved.items() if f not in OUTLIERS]) for p in ("1.0", "20.0")},
+    }
 
     # rank correlations across the core mechanisms
     corr = {}
@@ -186,6 +219,15 @@ def main():
             ks = [RATES[g][step] for g in RATES if g not in OUTLIERS and RATES[g].get(step, 0) > 0]
             ratio[f][step] = (k / statistics.median(ks)) if ks and k > 0 else 0.0
     out["outlier_rate_ratio_to_core_median"] = ratio
+
+    # Li 2026: the share of fuel N that NH + H2O -> HNO + H2 oxidizes
+    li = next(r for r in ATOMS if r["folder"] == "193_Li_2026")
+    key = canon("NH + H2O = HNO + H2")
+    out["li_nh_h2o"] = {}
+    for c in li["cases"]:
+        a = c["atoms"]
+        sh = sum(d["share"] for d in a["oxidations"] if canon(d["reaction"]) == key)
+        out["li_nh_h2o"][str(c["p"])] = {"share_of_fuel_N": sh, "share_of_oxidized": sh / a["oxidized"]}
     json.dump(out, open(sys.argv[1], "w"), indent=1, default=float)
     write_tables(corr)
 
@@ -203,6 +245,7 @@ def write_tables(corr):
     import csv
     index = {r["folder"].split(";")[0].strip(): r for r in
              csv.DictReader(open(HERE / ".." / ".." / ".." / "ammonia_mechanisms" / "mechanism_index.csv"))}
+    labels = mechanism_labels([r["folder"] for r in SCAN])
     atoms = {r["folder"]: r for r in ATOMS}
     lines = [r"% Written by manuscript_numbers.py from data/staged_scan.json and data/atoms.json. Do not edit by hand.",
              r"\begin{tabular}{@{}llrrrrrrrrrr@{}}", r"\toprule",
@@ -212,7 +255,7 @@ def write_tables(corr):
              r" & & & & & ppm & \% & \% & & ppm & \% & \% \\", r"\midrule"]
     def row(r):
         f = r["folder"]
-        name = index[f]["first_author"].split()[0].rstrip(",") + " " + index[f]["year"]
+        name = labels[f]
         cells = [rf"{name}~\cite{{m{f}}}" + (r"$^\dagger$" if f in OUTLIERS else ""),
                  "H/N/O" if r["scope"].startswith("carbon-free") else "C/H/N/O", f"{r['n_species']:,}", f"{r['n_reactions']:,}"]
         for p in PRESSURES:
@@ -221,7 +264,7 @@ def write_tables(corr):
             cells += [f"{b['phi']:.2f}", f"{b['out_ppm']['NO']:,.0f}", f"{100 * a['oxidized']:.1f}",
                       f"{100 * a['survival']:.2f}"]
         return " & ".join(cells) + r" \\"
-    for r in sorted(SCAN, key=lambda r: (index[r["folder"]]["first_author"].lower(), index[r["folder"]]["year"])):
+    for r in sorted(SCAN, key=lambda r: (labels[r["folder"]].lower(), r["folder"])):
         lines.append(row(r))
     lines += [r"\bottomrule", r"\end{tabular}"]
     (HERE / "manuscript").mkdir(exist_ok=True)

@@ -195,5 +195,85 @@ class TestStagedReactor(unittest.TestCase):
         self.assertTrue(all(len(r[2]) == 2 for r in s["rates"] + s["thermo"]))
 
 
+@unittest.skipUnless(HAVE_CANTERA, "Cantera is not installed")
+class TestFuelAndAirChains(unittest.TestCase):
+    """GRI-Mech 3.0 makes NO from the N2 of the air, so two chains are needed to close the balance."""
+
+    @classmethod
+    def setUpClass(cls):
+        import cantera as ct
+        cls.gas = gas = ct.Solution("gri30.yaml")
+        fuel, ox = "CH4:0.7, NH3:0.3", "O2:1, N2:3.76"
+        cls.st, _, _ = PW.species_structures(gas)
+        cls.solved = PW.solve_reactions(gas, cls.st, elements=["N"])
+        cls.res = res = PW.staged_reactor(gas, fuel, ox, 1.2, 0.6, 1.0, 600.0, 0.05, 0.01)
+        cls.stages = [(res["rich"], 0.05), (res, 0.01)]
+        cls.fuel = PW.atom_histories(gas, cls.stages, cls.solved, cls.st, "N", {"NH3": 1.0}, top=50)
+        x_rich = res["rich"]["x_in"]
+        cls.primary = 2 * x_rich[gas.species_index("N2")] / x_rich[gas.species_index("NH3")]
+        gas.set_equivalence_ratio(0.6, fuel, ox)
+        cls.air_n = 2 * gas.X[gas.species_index("N2")] / gas.X[gas.species_index("NH3")]
+        cls.air = PW.atom_histories(gas, cls.stages, cls.solved, cls.st, "N", {"N2": 1.0}, top=50,
+                                    added={1: {"N2": (cls.air_n - cls.primary) / cls.primary}})
+
+    def test_fuel_and_air_chains_give_the_reactor_nox(self):
+        fate = PW.element_fate(self.gas, self.res, "N", {"NH3": 1.0}, min_share=0.0)
+        nox = sum(v for k, v in fate.items() if k in ("NO", "NO2"))
+        self.assertGreater(self.air["to_NO"] * self.air_n, 1e-4 * nox)     # the air does make NO here
+        self.assertAlmostEqual(self.fuel["to_NO"] + self.air["to_NO"] * self.air_n, nox, delta=1e-6 * nox)
+
+    def test_oxidations_and_pair_bonds_are_partitions(self):
+        for a in (self.fuel, self.air):
+            self.assertAlmostEqual(sum(x["share"] for x in a["oxidations"]), a["oxidized"], places=9)
+            # in GRI-Mech every species with two N atoms (N2, N2O, NNH) has an N-N bond
+            paired = sum(v for k, v in a["fate"].items() if self.gas.n_atoms(k, "N") >= 2)
+            self.assertAlmostEqual(sum(x["share"] for x in a["pair_bonds"]) + a["paired_since_inlet"], paired,
+                                   places=6)
+        self.assertEqual(self.fuel["paired_since_inlet"], 0.0)
+        self.assertGreater(self.air["paired_since_inlet"], 0.99)
+        # an atom that is oxidized and paired is counted once, and none of them leaves as NO
+        f = self.fuel
+        self.assertLessEqual(f["oxidized_then_paired"] + f["to_NO"], f["oxidized"] + 1e-9)
+
+
+@unittest.skipUnless(HAVE_CANTERA, "Cantera is not installed")
+class TestDuplicateTerms(unittest.TestCase):
+    """A rate fitted as two terms, one with negative A, is one step with one net direction."""
+
+    YAML = """
+phases:
+- name: gas
+  thermo: ideal-gas
+  elements: [O, N]
+  species: [{gri30.yaml/species: [N, NO, N2, O]}]
+  kinetics: gas
+  state: {T: 2000.0, P: 1 atm}
+reactions:
+- equation: N + NO <=> N2 + O
+  duplicate: true
+  rate-constant: {A: 4.0e+13, b: 0.0, Ea: 0.0}
+- equation: N + NO <=> N2 + O
+  duplicate: true
+  rate-constant: {A: -1.0e+13, b: 0.0, Ea: 0.0}
+  negative-A: true
+"""
+
+    def test_negative_term_does_not_run_backwards(self):
+        import cantera as ct
+        gas = ct.Solution(yaml=self.YAML)
+        gas.TPX = 2000.0, ct.one_atm, "N:1e-6, NO:1e-3, N2:0.7, O:1e-4"
+        q = gas.net_rates_of_progress
+        self.assertGreater(q[0], 0)
+        self.assertLess(q[1], 0)                       # the negative term alone runs N2 + O -> N + NO
+        case = {"X": gas.X, "p": 1.0, "T": gas.T, "q": q}
+        st, _, _ = PW.species_structures(gas)
+        solved = PW.solve_reactions(gas, st, elements=["N"])
+        merged = PW._AtomChain(gas, case, 0.01, solved, st, "N")
+        split = PW._AtomChain(gas, case, 0.01, solved, st, "N", merge=False)
+        self.assertNotIn("N2", merged.consumers)        # net forward: N2 is only made
+        self.assertIn("N2", split.consumers)
+        self.assertAlmostEqual(merged.rate[0], q[0] + q[1])
+
+
 if __name__ == "__main__":
     unittest.main()

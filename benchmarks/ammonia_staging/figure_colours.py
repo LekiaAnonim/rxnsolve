@@ -15,3 +15,14 @@ OUTLIERS = {
 # Atom histories: a nitrogen atom that has never been bonded to oxygen, and one that has.
 NEVER_OXIDIZED = COLOURS["black"]
 OXIDIZED = COLOURS["green"]
+
+# The nitrogen radical that oxidizes a nitrogen atom (with OH, O or O2) or pairs an oxidized one with
+# another N (with NO or N2O). Yellow is a fill only, so it gets a hatch and a black outline.
+RADICAL = {
+    "NH": {"label": "NH", "colour": COLOURS["orange"], "hatch": ""},
+    "N": {"label": "N", "colour": COLOURS["sky"], "hatch": "///"},
+    "NH2": {"label": "NH$_2$", "colour": "#F0E442", "hatch": "..."},
+    "other": {"label": "other", "colour": "#D0D0D0", "hatch": ""},
+}
+# The model before a correction: rate terms followed as separate reactions.
+BEFORE = COLOURS["grey_points"]

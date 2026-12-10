@@ -2,7 +2,8 @@
 
 Usage: python atoms_batch.py data/atoms.json [--workers N]
 Cases: overall phi 0.5, rich 50 ms, lean 10 ms, inlet 600 K; rich phi 1.15 at 1 atm and 1.10 at
-20 atm (the best rich phi of most mechanisms in the scan).
+20 atm (the best rich phi of most mechanisms in the scan). The N of the fuel and the N2 of the air are
+followed in two chains; together they give the NO and NO2 of the reactor's mass balance.
 """
 import json
 import sys
@@ -40,6 +41,15 @@ def run_one(r):
             if any(gas.n_atoms(s, "N") for s in gas.reaction(i).reactants if s != "M")]
     out["N_reactions"] = len(n_rx)
     out["N_reactions_unmapped"] = sum(1 for i in n_rx if solved[i] is None)
+    neg = set()
+    for i in n_rx:
+        rate = gas.reaction(i).rate
+        try:
+            if rate.pre_exponential_factor < 0:
+                neg.add(gas.reaction(i).equation)
+        except AttributeError:
+            pass
+    out["N_reactions_negative_A"] = sorted(neg)
     out["cases"] = []
     for p, phi in CASES:
         c = {"p": p, "phi": phi}
@@ -49,7 +59,22 @@ def run_one(r):
                                   "N", {fuel: 1.0}, top=12)
             single = PW.atom_histories(gas, [(res["rich"], B.TAU_RICH)], solved, structures, "N", {fuel: 1.0},
                                        top=12)
-            # mass balance: all NO and NO2 per fuel N atom, air N included (the chain follows fuel N only)
+            # the same fuel chain with each term of a rate expression followed as its own reaction
+            split = PW.atom_histories(gas, [(res["rich"], B.TAU_RICH), (res, B.TAU_LEAN)], solved, structures,
+                                      "N", {fuel: 1.0}, top=1, merge_duplicates=False)
+            c["to_NO_terms_separate"] = split["to_NO"]
+            # the N2 of the air, primary air into the rich stage and secondary air into the lean stage
+            n2 = name["N2"]
+            x_rich = res["rich"]["x_in"]
+            primary = 2 * x_rich[gas.species_index(n2)] / x_rich[gas.species_index(fuel)]
+            gas.set_equivalence_ratio(B.PHI_LEAN, fuel, oxidizer)
+            air_n = 2 * gas.X[gas.species_index(n2)] / gas.X[gas.species_index(fuel)]
+            air = PW.atom_histories(gas, [(res["rich"], B.TAU_RICH), (res, B.TAU_LEAN)], solved, structures,
+                                    "N", {n2: 1.0}, top=6, added={1: {n2: (air_n - primary) / primary}})
+            c["air"] = {"N_per_fuel_N": air_n, "primary_N_per_fuel_N": primary,
+                        "to_NO_per_fuel_N": air["to_NO"] * air_n, "oxidized_per_fuel_N": air["oxidized"] * air_n,
+                        "oxidations": [dict(x, share=x["share"] * air_n) for x in air["oxidations"]]}
+            # mass balance: all NO and NO2 per fuel N atom, air N included (the fuel chain follows fuel N only)
             fate = PW.element_fate(gas, res, "N", {fuel: 1.0}, min_share=0.0)
             c["NOx_share_mass_balance"] = sum(v for k, v in fate.items() if k.upper() in ("NO", "NO2"))
             c.update({"NO_ppm": float(res["X"][gas.species_index(name["NO"])] * 1e6),

@@ -99,8 +99,8 @@ marks the rich $\phi$ where most of them give the least NO ({f1['mode']:g} for {
 {f1['n_core']} at 1~atm, {f20['mode']:g} for {f20['n_mode']} of {f20['n_core']} at 20~atm). At that
 $\phi$ their NO spans {f1['lo_at_mode']:,.0f} to {f1['hi_at_mode']:,.0f}~ppm at 1~atm and
 {f20['lo_at_mode']:,.0f} to {f20['hi_at_mode']:,.0f}~ppm at 20~atm. Three mechanisms are drawn
-separately: Kovács~2026 lacks NH + OH $\rightarrow$ HNO + H, N + OH $\rightarrow$ NO + H and
-NH + NO $\rightarrow$ N$_2$O + H; Li~2026 is the only one with NH + H$_2$O $\rightarrow$ HNO + H$_2$;
+separately. Kovács~2026 lacks NH + OH $\rightarrow$ HNO + H, N + OH $\rightarrow$ NO + H and
+NH + NO $\rightarrow$ N$_2$O + H. Li~2026 is the only one with NH + H$_2$O $\rightarrow$ HNO + H$_2$.
 Ren~2026 gives NH + O$_2$ $\rightarrow$ NO + OH an activation energy of $-65$~kcal/mol.}}
 \label{{fig:staging_optimum}}
 \end{{figure}}

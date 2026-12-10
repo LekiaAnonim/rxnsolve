@@ -407,7 +407,8 @@ def _update_history(first: str, ox: bool, mol, atom: int) -> tuple[str, bool]:
 class _AtomChain:
     """Transition structure of one steady stirred reactor for atoms of ``element``."""
 
-    def __init__(self, gas, case: dict, tau: float, solved: list, structures: dict, element: str):
+    def __init__(self, gas, case: dict, tau: float, solved: list, structures: dict, element: str,
+                 merge: bool = True):
         ct = _ct()
         self.gas, self.structures, self.element, self.solved = gas, structures, element, solved
         conc = case["X"] * case["p"] * ct.one_atm / (ct.gas_constant * case["T"])
@@ -416,19 +417,38 @@ class _AtomChain:
         self.n_el = {s: gas.n_atoms(s, element) for s in gas.species_names}
         self.consumers = defaultdict(list)          # species -> [(reaction, consumed names, produced names, d)]
         q = case["q"]
+        # Reactions with the same species on both sides (declared duplicates, a fit split
+        # into terms with negative A, the same step with different third bodies, or a
+        # reverse written as its own reaction) are one step: their net rates are added
+        # and the first of them stands for the group. Otherwise a negative-A term runs
+        # backwards and moves atoms through a step whose net rate goes the other way.
+        groups = {}
         for i in range(gas.n_reactions):
             if not q[i]:
                 continue
             rx = gas.reaction(i)
             r = [n for n, v in rx.reactants.items() if n != "M" for _ in range(max(1, int(round(v))))]
             p = [n for n, v in rx.products.items() if n != "M" for _ in range(max(1, int(round(v))))]
-            cons, prod, d = (r, p, 1) if q[i] > 0 else (p, r, -1)
+            key, rev = (tuple(sorted(r)), tuple(sorted(p))), (tuple(sorted(p)), tuple(sorted(r)))
+            if not merge:
+                key = rev = i
+            if key in groups:
+                groups[key][3] += float(q[i])
+            elif rev in groups and merge:
+                groups[rev][3] -= float(q[i])
+            else:
+                groups[key] = [i, r, p, float(q[i])]
+        self.rate = [0.0] * gas.n_reactions
+        for i, r, p, net in groups.values():
+            if not net:
+                continue
+            cons, prod, d = (r, p, 1) if net > 0 else (p, r, -1)
+            self.rate[i] = abs(net)
             if not any(self.n_el.get(n, 0) for n in cons):
                 continue
             for s in set(cons):
                 if self.n_el.get(s, 0):
                     self.consumers[s].append((i, cons, prod, d))
-        self.rate = [abs(float(x)) for x in q]
         self._inv = {}
 
     def _map(self, i: int, d: int) -> dict | None:
@@ -485,7 +505,7 @@ def _build(chain: _AtomChain, starts: list) -> dict:
         if st not in index:
             index[st] = len(order)
             order.append(st)
-    edges, out_p, decisions, fallback = [], {}, [], []
+    edges, out_p, decisions, fallback, crossings = [], {}, [], [], []
     k = 0
     while k < len(order):
         st = order[k]
@@ -498,6 +518,8 @@ def _build(chain: _AtomChain, starts: list) -> dict:
                 order.append(nxt)
             j = index[nxt]
             edges.append((k, j, prob, i))
+            if nxt[3] and not st[3]:
+                crossings.append((k, j, prob, i))
             if dec:
                 decisions.append((k, j, prob, i, dec))
             if fb:
@@ -511,11 +533,28 @@ def _build(chain: _AtomChain, starts: list) -> dict:
     for a, prob in out_p.items():
         out[a] = prob
     return {"index": index, "order": order, "P": P, "out": out, "decisions": decisions, "fallback": fallback,
-            "edges": edges}
+            "edges": edges, "crossings": crossings}
+
+
+def _start_states(structures: dict, element: str, atoms: dict) -> list:
+    """[(state, weight)] for ``atoms`` {species: atoms of element} entering a reactor."""
+    out = []
+    for f, n in atoms.items():
+        if n <= 0:
+            continue
+        mol = structures.get(f)
+        if mol is None:
+            pos = [(-1, FIRST_NONE)]
+        else:
+            pos = [(k, FIRST_FUEL if _heavy_neighbors(mol, k) else FIRST_NONE)
+                   for k, a in enumerate(mol.atoms) if a.element == element]
+        out += [((f, k, first, False), n / len(pos)) for k, first in pos]
+    return out
 
 
 def atom_histories(gas, stages: list, solved: list, structures: dict, element: str, fuel: dict,
-                   top: int = 8, graph: bool = False, min_flux: float = 1e-4) -> dict | None:
+                   top: int = 8, graph: bool = False, min_flux: float = 1e-4,
+                   added: dict | None = None, merge_duplicates: bool = True) -> dict | None:
     """Fate and decisions of the fuel's atoms of ``element`` through ``stages``.
 
     ``stages`` is [(case, tau), ...] in flow order: one stirred reactor, or the rich
@@ -525,33 +564,46 @@ def atom_histories(gas, stages: list, solved: list, structures: dict, element: s
     bonded to O): the expected visits of each node per fuel atom, the expected number
     of steps per fuel atom along each edge (summed over the stages, with the reactions
     that make the step), and the share of fuel atoms that leave from each node. Edges
-    and reactions below ``min_flux`` steps per fuel atom are left out."""
+    and reactions below ``min_flux`` steps per fuel atom are left out.
+
+    ``oxidations`` splits the atoms ever bonded to O by the reaction that gave them
+    their first bond to O; the shares add up to ``oxidized``. ``pair_bonds`` splits
+    the atoms that leave bonded to another atom of ``element`` (N-N for nitrogen) by
+    the reaction that made the bond they leave with; ``oxidized_then_paired`` is the
+    share of atoms ever bonded to O that leave so, and ``paired_since_inlet`` the share
+    that entered with such a bond (N2 of the air) and kept it. Both are exact partitions.
+
+    ``added`` {stage index: {species: atoms}} lets atoms of ``element`` also enter a
+    later stage, as the N2 of the secondary air does, counted per atom that enters
+    stage 0 with ``fuel``. All shares are then per atom that enters.
+
+    Reactions with the same species on both sides are one step whose net rate is
+    the sum of theirs. ``merge_duplicates=False`` follows each of them on its own,
+    which is wrong when a rate is fitted with a negative-A term; it is there to
+    show the effect."""
     import numpy as np
     first_case = stages[0][0]
-    starts, weights = [], []
-    for f in fuel:
-        n = gas.n_atoms(f, element)
-        if not n:
-            continue
-        x = first_case["x_in"][gas.species_index(f)]
-        mol = structures.get(f)
-        if mol is None:
-            pos = [(-1, FIRST_NONE)]
-        else:
-            pos = [(k, FIRST_FUEL if _heavy_neighbors(mol, k) else FIRST_NONE)
-                   for k, a in enumerate(mol.atoms) if a.element == element]
-        for k, first in pos:
-            starts.append((f, k, first, False))
-            weights.append(x * n / len(pos))
-    if not starts:
+    x_in = {f: first_case["x_in"][gas.species_index(f)] * gas.n_atoms(f, element) for f in fuel}
+    start0 = _start_states(structures, element, x_in)
+    if not start0:
         return None
-    w = np.array(weights) / sum(weights)
+    norm0 = sum(x for _, x in start0)
+    inflow = [defaultdict(float) for _ in stages]
+    for st, x in start0:
+        inflow[0][st] += x / norm0
+    for si, atoms in (added or {}).items():
+        for st, x in _start_states(structures, element, atoms):
+            inflow[si][st] += x
+    total_in = sum(sum(d.values()) for d in inflow)
+    for d in inflow:
+        for st in d:
+            d[st] /= total_in
 
     chains, built = [], []
-    entry = starts
-    for case, tau in stages:
-        ch = _AtomChain(gas, case, tau, solved, structures, element)
-        b = _build(ch, entry)
+    entry = list(inflow[0])
+    for si, (case, tau) in enumerate(stages):
+        ch = _AtomChain(gas, case, tau, solved, structures, element, merge=merge_duplicates)
+        b = _build(ch, entry + [st for st in inflow[si] if st not in entry])
         chains.append(ch)
         built.append(b)
         entry = [b["order"][k] for k in range(len(b["order"])) if b["out"][k] > 0]
@@ -576,19 +628,54 @@ def atom_histories(gas, stages: list, solved: list, structures: dict, element: s
         G[si] = np.linalg.solve(np.eye(n) - b["P"], R)
         nxt_G = G[si]
 
+    # H: outcome of an atom that keeps its bond to another atom of the element until it
+    # leaves the last stage (zero for a state without that bond)
+    def paired(st):
+        mol = structures.get(st[0])
+        return mol is not None and st[1] >= 0 and element in _heavy_neighbors(mol, st[1])
+    H, NN = [None] * len(built), [None] * len(built)
+    nxt_H = None
+    for si in range(len(built) - 1, -1, -1):
+        b = built[si]
+        n = len(b["order"])
+        nn = np.array([paired(st) for st in b["order"]])
+        R = np.zeros((n, len(cats)))
+        for k, st in enumerate(b["order"]):
+            if not nn[k] or b["out"][k] <= 0:
+                continue
+            if nxt_H is None:
+                R[k, ci[(st[0], st[2], st[3])]] = b["out"][k]
+            else:
+                R[k] = b["out"][k] * nxt_H[built[si + 1]["index"][st]]
+        H[si], NN[si] = np.zeros((n, len(cats))), nn
+        if nn.any():
+            idx = np.flatnonzero(nn)
+            H[si][idx] = np.linalg.solve(np.eye(len(idx)) - b["P"][np.ix_(idx, idx)], R[idx])
+        nxt_H = H[si]
+
     final = np.zeros(len(cats))
     s0 = np.zeros(len(built[0]["order"]))
-    for st, x in zip(starts, w):
-        s0[built[0]["index"][st]] += x
     decisions = defaultdict(lambda: np.zeros(len(cats)))
+    oxidations = defaultdict(lambda: np.zeros(len(cats)))
+    pairs = defaultdict(lambda: np.zeros(len(cats)))
+    paired_inlet = 0.0
     fallback_share = 0.0
     visits = defaultdict(float)
     steps = defaultdict(lambda: defaultdict(float))
     exits = defaultdict(float)
     for si, b in enumerate(built):
+        s_in = np.zeros(len(b["order"]))
+        for st, x in inflow[si].items():
+            s_in[b["index"][st]] += x
+        final = final + s_in @ G[si]
+        paired_inlet += float(s_in @ H[si].sum(axis=1))
+        s0 = s0 + s_in
         v = np.linalg.solve((np.eye(len(b["order"])) - b["P"]).T, s0)
-        if si == 0:
-            final = s0 @ G[0]
+        for k, j, prob, i in b["crossings"]:
+            oxidations[(si, i)] += v[k] * prob * G[si][j]
+        for k, j, prob, i in b["edges"]:
+            if NN[si][j] and not NN[si][k]:
+                pairs[(si, i, b["order"][k][3])] += v[k] * prob * H[si][j]
         if graph:
             for k, st in enumerate(b["order"]):
                 visits[(st[0], st[3])] += float(v[k])
@@ -634,6 +721,19 @@ def atom_histories(gas, stages: list, solved: list, structures: dict, element: s
                          "share": tot,
                          "to_NO": float(sum(vec[m] for m, c in enumerate(cats) if c[0] in no_names)) / tot if tot else 0.0,
                          "to_N2": float(sum(vec[m] for m, c in enumerate(cats) if c[0] in n2)) / tot if tot else 0.0})
+    def outcome(vec, names):
+        tot = float(vec.sum())
+        return float(sum(vec[m] for m, c in enumerate(cats) if c[0] in names)) / tot if tot else 0.0
+    n2o = [s for s in gas.species_names if s.upper() == "N2O"]
+    ox_list = [{"stage": stage_names[si], "reaction": gas.reaction(i).equation, "share": float(vec.sum()),
+                "to_NO": outcome(vec, no_names), "to_N2": outcome(vec, n2)}
+               for (si, i), vec in sorted(oxidations.items(), key=lambda kv: -kv[1].sum())[:top]]
+    pair_list = []
+    for flag in (True, False):
+        rows = [(key, vec) for key, vec in pairs.items() if key[2] == flag]
+        for (si, i, _), vec in sorted(rows, key=lambda kv: -kv[1].sum())[:top]:
+            pair_list.append({"stage": stage_names[si], "reaction": gas.reaction(i).equation, "oxidized": flag,
+                              "share": float(vec.sum()), "to_N2": outcome(vec, n2), "to_N2O": outcome(vec, n2o)})
     by_first = defaultdict(float)
     for m, c in enumerate(cats):
         label = {"": "never bonded to a heavy atom", FIRST_FUEL: "bonded in the fuel"}.get(
@@ -646,6 +746,9 @@ def atom_histories(gas, stages: list, solved: list, structures: dict, element: s
             "survival": to_no / oxidized if oxidized else float("nan"),
             "reburned_share_of_N2": reburned / to_n2 if to_n2 else float("nan"),
             "decisions": dec_list, "decided_in": dict(sorted(decided_in.items(), key=lambda kv: -kv[1])),
+            "oxidations": ox_list, "pair_bonds": pair_list,
+            "oxidized_then_paired": float(sum(vec.sum() for key, vec in pairs.items() if key[2])),
+            "paired_since_inlet": paired_inlet,
             "untracked_steps": fallback_share,
             "n_states": sum(len(b["order"]) for b in built),
             **({"graph": _graph_dict(gas, visits, steps, exits, min_flux)} if graph else {})}

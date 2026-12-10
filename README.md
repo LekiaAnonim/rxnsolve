@@ -455,6 +455,20 @@ test checks this). A step whose reaction has no atom map, because a species has
 no structure, moves the atom by its element count and keeps its history. The
 report gives the number of such steps per atom.
 
+`atom_histories` also splits the fate of the oxidized atoms by step. Its
+`"oxidations"` give the step where each atom first bonds to oxygen, with the share
+of fuel atoms and where those atoms end. They sum to the share ever bonded to O.
+Its `"pair_bonds"` give the step that made the N–N bond an atom still has when it
+leaves, split by whether the atom had been bonded to oxygen. With
+`"paired_since_inlet"` they sum to the share that leaves bonded to another N atom.
+`added={stage: {species: atoms per entering atom}}` adds atoms that enter at a
+stage, for example the N₂ of the secondary air. A chain of the fuel nitrogen plus a
+chain of the N₂ of the air gives the NO of the nitrogen mass balance. Terms of one
+rate expression (duplicate reactions, and the same reaction written in reverse)
+are added into one step before the atom moves (`merge_duplicates=True`). When a
+term with a negative A is followed as its own reaction, it runs backwards, and the
+chain moves atoms through a step that the net rate does not have.
+
 ### The staged reactor across 32 ammonia mechanisms
 
 `benchmarks/ammonia_staging/` runs the staged reactor (600 K inlet, rich φ 1.0 to
@@ -462,13 +476,15 @@ report gives the number of such steps per atom.
 ammonia mechanisms, one per research group. For 29 of them the best rich φ is
 1.10 to 1.20 at 1 atm and 1.10 at 20 atm. At the best φ their outlet NO spans 725
 to 1,163 ppm at 1 atm and 226 to 444 ppm at 20 atm. The atom histories show where
-that spread comes from. All 29 oxidize 39 to 46% of the fuel nitrogen at 1 atm,
+that spread comes from. All 29 oxidize 40 to 46% of the fuel nitrogen at 1 atm,
 but 1.3 to 2.3% of the oxidized nitrogen survives as NO. The standard deviation of
-the logarithm of the surviving share is 2.6 times that of the oxidized share at
-1 atm and 5.8 times at 20 atm. The mechanisms differ in how much NO they destroy,
-not in how much they make. The surviving share falls as the rate constant of
-NH + NO → N₂O + H rises (Spearman ρ −0.55 at 1 atm). Three mechanisms fall outside
-the band, and the study's README gives the reaction that puts each one there.
+the logarithm of the surviving share is 3.1 times that of the oxidized share at
+1 atm and 10.8 times at 20 atm. The mechanisms differ in how much NO they destroy,
+not in how much they make. NH, N and NH₂ both oxidize the nitrogen and reduce it
+again. The surviving share falls as the rate constant of NH + NO → N₂O + H rises
+(Spearman ρ −0.60 at 1 atm). In these mechanisms the nitrogen of the air adds at
+most 0.04% of the NOx. Three mechanisms fall outside the band, and the study's
+README gives the reaction that puts each one there.
 
 ## Usage
 

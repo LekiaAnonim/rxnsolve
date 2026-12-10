@@ -39,6 +39,26 @@
   the LaTeX draft (elsarticle) and its references. `atoms_batch.py` also
   records the NOx share from the nitrogen mass balance, which includes the
   nitrogen of the air.
+- `atom_histories` splits the fate of the oxidized atoms by step.
+  `"oxidations"` give the step where each atom first bonds to O, with the share
+  of fuel atoms and where they end; they sum to the share ever bonded to O.
+  `"pair_bonds"` give the step that made the N-N bond an atom keeps until it
+  leaves, split by whether the atom had been bonded to O; with
+  `"paired_since_inlet"` they sum to the share that leaves bonded to N. The
+  N-N bonds are followed with a second absorption over the N-N-bonded states,
+  coupled across the stages the same way as the outcomes.
+- `atom_histories(..., added={stage: {species: atoms per entering atom}})` adds
+  atoms that enter at a stage, for example the N2 of the secondary air. The
+  chain of the fuel nitrogen plus the chain of the N2 of the air gives the NO of
+  the nitrogen mass balance: 3.8e-7 relative at most over 32 ammonia mechanisms
+  at 1 and 20 atm.
+- Ammonia study: `fig_chain_closure.py` (chain NO over the reactor's NO, with
+  and without the merge below), `fig_formation_destruction.py` (for all 32
+  mechanisms, which radical oxidizes the fuel N and which reduces it again, at
+  1 or 20 atm), `naming.py` (mechanism labels, step names, the radical of a
+  step), and the matching manuscript sections, including an appendix at 20 atm.
+  `atoms_batch.py` writes the air chain, the fuel chain with each rate term
+  followed as its own reaction, and the number of N steps with a negative A.
 - Name table: H2NO, HONO2 and HNNO (also cHNNO and tHNNO).
 - Forward prediction (`predict.py`, `python -m rxnsolve predict`). From reactants
   alone it lists every elementary channel of at most 1 (or 2) bonds broken and
@@ -115,6 +135,15 @@
   which never finish.
 
 ### Fixed
+- Atom histories added the terms of a rate expression as separate reactions.
+  A term with a negative A then ran backwards and moved atoms through a step
+  that the net rate does not have. Terms with the same species on each side (in
+  either direction) are now added into one step before the atom moves
+  (`merge_duplicates=True`; False gives the old behaviour). In the ammonia study
+  12 mechanisms have such a term, and in 8 of them 7 to 22% of the fuel NO had
+  been counted as NO from the air. The earlier finding that the air adds 7 to
+  19% of the NOx in 7 mechanisms came from this error. The air adds at most
+  0.04% in the 29 core mechanisms, and 39% only in Ren 2026 at 20 atm.
 - Reaction class: a group that leaves without forming the new bond was called
   transferred (OH + C3H8 -> C3H7OH + H was "H-abstraction", H + C3H7OH ->
   C3H8 + OH was "HO-atom transfer", ipso H + propene -> C2H4 + CH3 was

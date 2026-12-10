@@ -49,6 +49,18 @@ Run each script with the Python that has Cantera (`pyteck310`), from this folder
 ```
 
 ```bash
+/opt/anaconda3/envs/pyteck310/bin/python fig_chain_closure.py
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python fig_formation_destruction.py 1
+```
+
+```bash
+/opt/anaconda3/envs/pyteck310/bin/python fig_formation_destruction.py 20
+```
+
+```bash
 /opt/anaconda3/envs/pyteck310/bin/python chain_graph.py data/markov_chain.json
 ```
 
@@ -67,15 +79,18 @@ Crossref; it needs network access.
 | script | writes | what it does |
 |---|---|---|
 | `staged_batch.py` | `data/staged_scan.json` | the staged scan, both stages' outlet NO, N2O, NH3 and NO2, and HP equilibrium (about 1 minute with 6 workers) |
-| `atoms_batch.py` | `data/atoms.json` | atom histories of the fuel nitrogen at rich φ 1.15 and 1 atm and at rich φ 1.10 and 20 atm, staged and rich stage alone (about 15 seconds) |
+| `atoms_batch.py` | `data/atoms.json` | atom histories of the fuel nitrogen at rich φ 1.15 and 1 atm and at rich φ 1.10 and 20 atm, staged and rich stage alone, the chain of the N₂ of the air, and the fuel chain with each rate term followed as its own reaction (about 15 seconds) |
 | `key_rates.py` | `data/key_rates.json` | forward rate constants of 14 nitrogen steps at 2000 K and 1 atm, in cm³/mol/s, summed over duplicates and either written direction |
 | `fig_staging_optimum.py` | `figures/fig_staging_optimum.{pdf,png}` and `_caption.tex` | outlet NO against rich φ, band and median of the 29 core mechanisms, the three outliers drawn separately |
 | `fig_oxidation_survival.py` | `figures/fig_oxidation_survival.{pdf,png}` and `_caption.tex` | share of fuel nitrogen ever bonded to oxygen against the share of that nitrogen which survives as NO, with lines of equal NO yield |
+| `fig_chain_closure.py` | `figures/fig_chain_closure.{pdf,png}` and `_caption.tex` | NO of the chains divided by the NO of a nitrogen mass balance of the reactor, for the fuel and air chains together, the fuel chain alone, and the fuel chain with each rate term followed as its own reaction |
+| `fig_formation_destruction.py` | `figures/fig_formation_destruction{,_20atm}.{pdf,png}` and `_caption.tex` | for all 32 mechanisms at 1 or 20 atm (the argument), the oxidized share split by the radical that reacts in the oxidizing step, and the oxidized atoms that leave bonded to nitrogen per oxidized atom that leaves as NO, split by the radical that reacts in the step that made that N–N bond |
 | `chain_graph.py` | `data/markov_chain.json` | the atom chain of one mechanism (default Stagni 2025, 1 atm, rich φ 1.15), collapsed to species and "ever bonded to O", with the steps per fuel atom along each edge |
 | `fig_markov_chain.py` | `figures/fig_markov_chain.{pdf,png}` and `_caption.tex` | the chain drawn as boxes and arrows, arrow width and number proportional to the steps per 100 fuel nitrogen atoms |
 | `manuscript_numbers.py` | `data/manuscript_numbers.json`, `manuscript/table_*.tex` | every number the manuscript quotes, and its two tables |
 | `manuscript/fetch_bib.py` | `manuscript/refs.bib` | the references, from Crossref by DOI |
-| `figure_colours.py` | | one colour, line style and marker for each outlier, and the colours of the two atom lanes, shared by all figures |
+| `figure_colours.py` | | one colour, line style and marker for each outlier, the colours of the two atom lanes, and the colour and hatch of each radical, shared by all figures |
+| `naming.py` | | the mechanism labels (Wang 2026a to 2026e, Liu 2026a to 2026c), the step names, and the radical (NH, N or NH₂) that reacts in a step, shared by the figure scripts and `manuscript_numbers.py` |
 
 The figure scripts write the captions with every number taken from the data files.
 
@@ -88,26 +103,45 @@ So the design rule is robust and the NO level is not.
 
 The atom histories split the NO yield into two shares. The first is the share of
 fuel nitrogen that is bonded to oxygen at some point. The second is the share of
-that oxidized nitrogen which leaves as NO or NO₂. The 29 mechanisms oxidize 39 to
-46% of the fuel nitrogen at 1 atm and 43 to 48% at 20 atm. Of that nitrogen, 1.3
+that oxidized nitrogen which leaves as NO or NO₂. The 29 mechanisms oxidize 40 to
+46% of the fuel nitrogen at 1 atm and 46 to 48% at 20 atm. Of that nitrogen, 1.3
 to 2.3% survives at 1 atm and 0.40 to 0.80% at 20 atm. The standard deviation of
-the logarithm of the surviving share is 2.6 times that of the oxidized share at
-1 atm and 5.8 times at 20 atm. The mechanisms differ in how much NO they destroy,
+the logarithm of the surviving share is 3.1 times that of the oxidized share at
+1 atm and 10.8 times at 20 atm. The mechanisms differ in how much NO they destroy,
 not in how much they make. In the median mechanism 43% of the N₂ that leaves had
-been bonded to oxygen, and 99% of the oxidation happens in the rich stage.
+been bonded to oxygen at 1 atm (47% at 20 atm), and 99% of the oxidation happens
+in the rich stage. The lean stage still makes 22 to 57% of the outlet NO at 1 atm
+(median 37%) and 13 to 34% at 20 atm (median 27%).
+
+The same radicals oxidize the nitrogen and reduce it again. At 1 atm NH gives 38
+to 66% of the oxidized nitrogen its first bond to oxygen (median 57%), N gives 28
+to 56% (median 38%) and NH₂ gives 3 to 12% (median 5%). For each oxidized atom
+that leaves as NO or NO₂, 43 to 73 oxidized atoms leave bonded to another nitrogen
+atom at 1 atm (median 53) and 124 to 246 at 20 atm (median 146). This ratio falls
+as the NO yield rises (Spearman ρ −0.93 at 1 atm, −0.99 at 20 atm). Of its
+variance across the 29 mechanisms, the steps of NH carry 53%, those of N 35% and
+those of NH₂ 12% at 1 atm. At 20 atm NH₂ carries 53%, NH 43% and N 4%.
 
 Across the 29 mechanisms the surviving share falls as k(NH + NO → N₂O + H) at
-2000 K rises (Spearman ρ −0.55 at 1 atm, −0.52 at 20 atm, p < 0.01). At 20 atm it
-also falls with NH₂ + NO → N₂ + H₂O (−0.49), N + NO → N₂ + O (−0.47) and
-H + N₂O → N₂ + OH (−0.41). The oxidized share rises with N + OH → NO + H (+0.56 at
-1 atm) and NH + H → N + H₂ (+0.52). These are rank correlations across mechanisms,
-not proof that one rate causes the spread. `manuscript_numbers.py` computes them.
+2000 K rises (Spearman ρ −0.60 at 1 atm, −0.65 at 20 atm, p < 0.001). At 1 atm it
+rises with NH + NO → N₂ + OH (+0.43), and at 20 atm it falls with N + NO → N₂ + O
+(−0.38). The oxidized share rises with N + OH → NO + H (+0.54 at 1 atm) and
+NH + H → N + H₂ (+0.54), and falls with NH + O₂ → HNO + O (−0.44 at 1 atm, −0.66
+at 20 atm). These are rank correlations across mechanisms, not proof that one rate
+causes the spread. `manuscript_numbers.py` computes them.
 
-The chain follows fuel nitrogen only. In 22 of the 29 mechanisms the total NO and
-NO₂ from a nitrogen mass balance equals the chain's fuel-nitrogen NO to within 1%.
-In the other 7 the nitrogen of the air adds 7 to 11% of the NOx at 1 atm and 10 to
-19% at 20 atm. None of these 7 has an untracked step, so the difference comes from
-their chemistry.
+The chain of the fuel nitrogen and a second chain for the N₂ of the air together
+give the NO and NO₂ of a nitrogen mass balance of the reactor to within 4 × 10⁻⁷
+in all 64 cases. In the 29 mechanisms the air adds at most 0.04% of the NOx. Only
+Ren 2026 at 20 atm makes NO from the air, 39% of its NOx, through N₂ + OH → N₂O + H,
+N₂ + O (+M) → N₂O (+M), N₂O + H → NH + NO and NH + O₂ → NO + OH.
+
+The chains add the terms of a rate expression into one step. Twelve mechanisms fit
+a nitrogen step with a term of negative A. When each term is followed as its own
+reaction, the negative term runs backwards. In seven of the 29 mechanisms the fuel
+chain then loses 7 to 11% of its NO at 1 atm and 10 to 19% at 20 atm, and the air
+chain gains the same amount. In Ren 2026 the loss is 22% at 1 atm and 7% at
+20 atm. The total NO does not change, because it comes from the reactor solution.
 
 ## The three outliers
 
@@ -122,7 +156,7 @@ their chemistry.
 * **Ren 2026** gives almost no N₂O. Its file has `NH+O2=NO+OH 1.37E17 -1.1
   -65277.61`, which at 2000 K is 3 × 10⁹ times the median of the other mechanisms
   and above the collision limit. Its NH + NO → N₂O + H is 2 × 10⁸ times the median
-  and its H + N₂O → N₂ + OH 750 times. Both lines are in the published file; they
+  and its H + N₂O → N₂ + OH 680 times. Both lines are in the published file; they
   are not conversion errors.
 
 ## Limits
